@@ -800,6 +800,40 @@ function startCorrection(reportId){
   $('sendMsg').textContent='';$('sendMsg').className='';
   $('myRack').scrollIntoView({behavior:'smooth',block:'center'});
 }
+async function compress(file){
+  if(!file) throw new Error('File foto tidak ditemukan.');
+  if(!(file instanceof Blob)) throw new Error('Format foto tidak valid.');
+  let source, revokeUrl=null;
+  try{
+    if(typeof createImageBitmap==='function'){
+      source=await createImageBitmap(file);
+    }else{
+      source=await new Promise((resolve,reject)=>{
+        const url=URL.createObjectURL(file);revokeUrl=url;
+        const img=new Image();
+        img.onload=()=>resolve(img);
+        img.onerror=()=>reject(new Error('Foto tidak dapat dibaca. Silakan ambil foto ulang.'));
+        img.src=url;
+      });
+    }
+    const width=source.width||source.naturalWidth;
+    const height=source.height||source.naturalHeight;
+    if(!width||!height) throw new Error('Ukuran foto tidak terbaca.');
+    const scale=Math.min(1,1600/Math.max(width,height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(width*scale));
+    canvas.height=Math.max(1,Math.round(height*scale));
+    const ctx=canvas.getContext('2d');
+    if(!ctx) throw new Error('Browser tidak mendukung pemrosesan foto.');
+    ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.78));
+    if(!blob) throw new Error('Foto gagal dikompres. Silakan coba foto lain.');
+    return blob;
+  }finally{
+    if(source&&typeof source.close==='function')source.close();
+    if(revokeUrl)URL.revokeObjectURL(revokeUrl);
+  }
+}
 async function exactPhotoHash(blob){
   const bytes=await blob.arrayBuffer();
   const digest=await crypto.subtle.digest('SHA-256',bytes);
