@@ -80,7 +80,7 @@ th{background:#edf4ff;color:#345783}tbody tr:hover{background:#f7fbff}td{border-
 </div>
 <div id="employeeView" class="hidden">
 <div id="memberMotivation" class="member-message" aria-live="polite"></div>
-<div class="panel"><h2>📸 Kirim laporan rak</h2><div id="correctionNotice" class="toast hidden"></div><p class="muted">Pilih rak yang menjadi tanggung jawab Anda, lakukan pemeriksaan, lalu ambil foto kondisi rak. Di HP, tombol foto akan mengutamakan kamera belakang jika browser mendukungnya.</p><label>Pilih rak tanggung jawab</label><select id="myRack"></select><div class="checks" id="taskList"><label class="check"><input type="checkbox">Rak dan shelving bersih dari debu</label><label class="check"><input type="checkbox">Produk tersusun rapi dan menghadap depan</label><label class="check"><input type="checkbox">Label harga terpasang dan terbaca</label><label class="check"><input type="checkbox">Stok tertata dan area kosong diberi catatan</label><label class="check"><input type="checkbox">Produk kedaluwarsa / rusak dipisahkan</label><label class="check"><input type="checkbox">Lantai sekitar rak bersih</label></div><div class="grid"><div class="photo-box"><label>Foto sebelum (opsional)</label><button type="button" class="secondary photo-pick-btn" onclick="choosePhoto('before');return false;">📷 Ambil foto sebelum</button><img id="beforePreview" class="preview hidden"><div id="beforePhotoState" class="small muted">Belum ada foto</div></div><div class="photo-box"><label>Foto sesudah (wajib)</label><button type="button" class="photo-pick-btn" onclick="choosePhoto('after');return false;">📷 Ambil foto sesudah</button><img id="afterPreview" class="preview hidden"><div id="afterPhotoState" class="small muted">Belum ada foto</div></div></div><label>Catatan / kendala</label><textarea id="employeeNote" placeholder="Tuliskan kendala jika ada..."></textarea><button id="sendBtn" type="button" class="gold send-report-btn" onclick="handleSendTap(event)">Kirim laporan sekarang →</button><div id="sendMsg"></div></div>
+<div class="panel"><h2>📸 Kirim laporan rak</h2><div id="correctionNotice" class="toast hidden"></div><p class="muted">Pilih rak yang menjadi tanggung jawab Anda, lakukan pemeriksaan, lalu ambil foto kondisi rak. Di HP, tombol foto akan mengutamakan kamera belakang jika browser mendukungnya.</p><label>Pilih rak tanggung jawab</label><select id="myRack"></select><div class="checks" id="taskList"><label class="check"><input type="checkbox">Rak dan shelving bersih dari debu</label><label class="check"><input type="checkbox">Produk tersusun rapi dan menghadap depan</label><label class="check"><input type="checkbox">Label harga terpasang dan terbaca</label><label class="check"><input type="checkbox">Stok tertata dan area kosong diberi catatan</label><label class="check"><input type="checkbox">Produk kedaluwarsa / rusak dipisahkan</label><label class="check"><input type="checkbox">Lantai sekitar rak bersih</label></div><div class="grid"><div class="photo-box"><label>Foto sebelum (opsional)</label><button type="button" class="secondary photo-pick-btn" onclick="choosePhoto('before');return false;">📷 Ambil foto sebelum</button><img id="beforePreview" class="preview hidden"><div id="beforePhotoState" class="small muted">Belum ada foto</div></div><div class="photo-box"><label>Foto sesudah (wajib)</label><button type="button" class="photo-pick-btn" onclick="choosePhoto('after');return false;">📷 Ambil foto sesudah</button><img id="afterPreview" class="preview hidden"><div id="afterPhotoState" class="small muted">Belum ada foto</div></div></div><label>Catatan / kendala</label><textarea id="employeeNote" placeholder="Tuliskan kendala jika ada..."></textarea><button id="sendBtn" type="button" class="gold send-report-btn">Kirim laporan sekarang →</button><div id="sendMsg"></div></div>
 <div class="panel"><h2>Riwayat laporan saya</h2><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Rak</th><th>Checklist</th><th>Status</th><th>Catatan admin</th><th>Foto laporan</th><th>Tindakan</th></tr></thead><tbody id="myReportBody"></tbody></table></div></div>
 </div>
 </section><div class="foot">ANGKASA MART • Monitoring kebersihan & kerapian rak</div></main>
@@ -838,17 +838,35 @@ async function isPreviouslySentExactPhoto(file){
   }
   return null;
 }
-function handleSendTap(event){
+async function handleSendTap(event){
   if(event){event.preventDefault();event.stopPropagation();}
   const button=$('sendBtn');
   if(!button||button.disabled)return;
-  // Panggil handler pengiriman dari satu titik untuk sentuhan maupun klik.
-  Promise.resolve(sendReport()).catch(error=>{
+  button.disabled=true;
+  button.textContent='Memeriksa laporan...';
+  const msg=$('sendMsg');
+  if(msg){msg.className='toast';msg.textContent='Tombol aktif. Sedang memeriksa foto dan data laporan...';}
+  try{await sendReport();}
+  catch(error){
     console.error(error);
-    const msg=$('sendMsg');
-    if(msg){msg.className='toast err';msg.textContent='Gagal memulai pengiriman: '+(error.message||'Coba muat ulang aplikasi.');}
-  });
+    if(msg){msg.className='toast err';msg.textContent='Gagal memulai pengiriman: '+(error.message||'Periksa koneksi lalu coba lagi.');}
+  }finally{
+    if(button.isConnected){
+      button.disabled=false;
+      button.textContent=replacingPhotoId?'Kirim foto pengganti →':(correctionOf?'Kirim ulang laporan perbaikan →':'Kirim laporan sekarang →');
+    }
+  }
 }
+// Tangani klik pada fase capture agar tidak terganggu handler/elemen pembungkus lain.
+document.addEventListener('click',function(event){
+  const target=event.target;
+  const button=target&&target.closest?target.closest('#sendBtn'):null;
+  if(!button)return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  handleSendTap(event);
+},true);
 async function sendReport(){
   if(replacingPhotoId)return sendPhotoReplacement();
   if(me.role!=='admin' && state.employees.find(e=>e.id===me.id)?.isActive===false){alert('Akun Anda sudah nonaktif dan tidak dapat mengirim laporan baru.');return;}
