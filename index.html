@@ -374,15 +374,39 @@ function renderDaily(){
   $('dailySummary').textContent=`${d}: ${submitted} laporan masuk • ${missing} belum mengirim pada hari kerja • ${off} libur • ${unscheduled} jadwal belum diatur • ${pending} menunggu persetujuan`;
   $('dailyBody').innerHTML=out.map(x=>`<tr><td><b>${esc(x.employee)}</b></td><td>${esc(x.rack)}</td><td><span class="pill ${x.status==='Belum mengirim'?'bad':x.status==='Menunggu persetujuan'?'wait':''}">${esc(x.status)}</span></td><td><b>${esc(x.score)}</b></td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada data karyawan.</td></tr>';
 }
+function dailyPhrase(list,seed=0){
+  const day=Math.floor(Date.now()/86400000);
+  return list[(day+seed)%list.length];
+}
 function monthlyMotivation(person,index,ranking){
-  if(person.compliance===null)return `🔥 Gas terus ${person.name}! Yuk mulai rajin kirim laporan di setiap hari kerja. Pelan-pelan, yang penting konsisten. Kamu pasti bisa!`;
-  if(index===0)return `👑 Mantap ${person.name}! Lagi di puncak nih dengan nilai ${person.compliance}%. Jangan kendor, pertahankan performanya. Bikin yang lain ikut terpacu!`;
+  if(person.compliance===null)return dailyPhrase([
+    `🔥 Gas terus ${person.name}! Yuk mulai lengkapi laporan sesuai jadwal. Peluang masuk papan peringkat masih terbuka!`,
+    `💪 Semangat ${person.name}! Mulai dari laporan yang rapi dan tepat waktu. Biar namamu segera muncul di ranking!`,
+    `🚀 Ayo ${person.name}, waktunya unjuk konsistensi! Satu laporan demi satu laporan, kumpulkan progresmu!`
+  ],index);
+  if(index===0)return dailyPhrase([
+    `👑 Pecah banget, ${person.name}! Kamu lagi nomor 1 dengan kepatuhan ${person.compliance}%. Jaga terus performa bintangnya!`,
+    `🏆 Salut, ${person.name}! Puncak klasemen masih milikmu. Tetap stabil, jangan sampai lengah!`,
+    `🔥 Nomor satu nih! ${person.name}, kerja rapi dan konsistenmu lagi jadi patokan tim. Pertahankan!`
+  ],index);
   const above=ranking.slice(0,index).filter(x=>x.compliance!==null).at(-1);
   if(!above)return `💪 Semangat ${person.name}! Terus jaga ritme kerja, kesempatan naik peringkat selalu terbuka!`;
   const gap=Math.max(0,above.compliance-person.compliance);
-  if(gap===0)return `⚡ Wih ${person.name}, nilaimu sama dengan ${above.name}! Tinggal gas sedikit lagi buat salip posisi di atas. Jangan kasih kendor!`;
-  if(gap<=5)return `🚀 Ayo ${person.name}! Tinggal ${gap} poin persentase buat nyusul ${above.name}. Dikit lagi nih, fokus dan konsisten. Kamu bisa!`;
-  return `🔥 Tetap gas ${person.name}! ${above.name} masih di depan, tapi peluangmu buat naik tetap ada. Rapikan rak, tepat waktu kirim laporan, dan kumpulkan poin. Pelan-pelan pasti naik!`;
+  if(gap===0)return dailyPhrase([
+    `⚡ ${person.name}, nilaimu imbang dengan ${above.name}! Gas terus, posisi di atas bisa kamu rebut!`,
+    `🤜🤛 Skor kamu sama dengan ${above.name}, ${person.name}! Jangan puas dulu, konsisten sedikit lagi!`,
+    `🎯 Kejar-kejaran nih, ${person.name}! Nilaimu sama dengan ${above.name}. Siapa paling konsisten, dia yang naik!`
+  ],index);
+  if(gap<=5)return dailyPhrase([
+    `🚀 Tipis banget, ${person.name}! Cuma selisih ${gap}% dari ${above.name}. Satu dorongan lagi, sikat posisi berikutnya!`,
+    `⚡ Ayo ${person.name}, ${above.name} cuma unggul ${gap} poin persentase. Masih dekat, jangan kendur!`,
+    `🏁 Tinggal kejar selisih ${gap} poin persentase dari ${above.name}, ${person.name}. Fokus, kamu bisa nyalip!`
+  ],index);
+  return dailyPhrase([
+    `🔥 ${person.name}, target berikutnya ${above.name}! Rapikan rak, lengkapi laporan, dan cicil selisih ${gap} poin itu!`,
+    `💥 Belum waktunya menyerah, ${person.name}! ${above.name} masih di depan, tapi setiap laporan rapi bikin jarak makin dekat!`,
+    `🎮 Misi berikutnya: kejar ${above.name}, ${person.name}! Jaga kualitas dan ketepatan laporan supaya peringkatmu naik!`
+  ],index);
 }
 function renderMonthly(){
   const month=$('monthlyMonth').value||dateNow().slice(0,7);
@@ -642,20 +666,7 @@ async function openCamera(type){
   try{cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});$('cameraVideo').srcObject=cameraStream;$('cameraMsg').textContent='Kamera aktif. Arahkan ke rak lalu tekan Ambil foto.';}
   catch(e){closeCamera();alert('Kamera tidak dapat dibuka: '+e.message+'. Pastikan izin kamera aktif dan aplikasi dibuka melalui HTTPS.');}
 }
-function closeCamera(){if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}$('cameraVideo').srcObject=null;$('cameraModal').classList.add('hidden');}
-function capturePhoto(){
-  const v=$('cameraVideo');if(!cameraStream||!v.videoWidth)return alert('Kamera belum siap. Tunggu sebentar.');
-  const c=$('cameraCanvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-  c.toBlob(blob=>{if(!blob)return alert('Gagal mengambil foto. Coba lagi.');const f=new File([blob],`${cameraTarget}_${Date.now()}.jpg`,{type:'image/jpeg',lastModified:Date.now()});setCapturedPhoto(cameraTarget,f);closeCamera();},'image/jpeg',.88);
-}
-function compress(file){
-  return new Promise((resolve,reject)=>{
-    const im=new Image(),url=URL.createObjectURL(file);
-    im.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,1280/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?resolve(b):reject(new Error('Gagal memproses foto.')),'image/jpeg',.68);};
-    im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Foto tidak dapat dibaca.'));};im.src=url;
-  });
-}
-async function renderMemberMessage(){
+function closeCamera(){ifasync function renderMemberMessage(){
   const el=$('memberMotivation');if(!el)return;
   const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-6);
   const recent=getLogicalReports().filter(r=>r.employeeId===me.id&&new Date((r.date||'')+'T00:00:00')>=cutoff),count=recent.length;
@@ -672,10 +683,41 @@ async function renderMemberMessage(){
     el.innerHTML=`<strong>📊 Peringkat belum bisa dimuat, ${esc(me.name)}.</strong><p>Data peringkat seluruh tim sedang tidak tersedia. Silakan muat ulang halaman beberapa saat lagi.</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;
     return;
   }
-  const myRank=ranking.findIndex(x=>x.id===me.id);
-  const leader=ranking[0];
+  const myRank=ranking.findIndex(x=>x.id===me.id),leader=ranking[0],seed=Math.max(0,myRank);
   const rankText=myRank>=0?`Peringkat bulan ini: #${myRank+1} dari ${ranking.length} karyawan.`:'Peringkat bulan ini belum tersedia untuk akunmu.';
-  const rankLine=myRank>=0?`Kamu sekarang di peringkat ${myRank+1} dari ${ranking.length} karyawan. ${leader?`${leader.name} sedang memimpin dengan nilai kepatuhan ${leader.compliance}%.`:''} Terus kejar, kesempatan naik masih terbuka!`:`Yuk lengkapi laporan sesuai jadwal supaya peringkatmu bisa mulai dihitung. ${leader?`Saat ini ${leader.name} ada di posisi teratas dengan nilai ${leader.compliance}%.`:''}`;
+  let rankLine;
+  if(myRank===0)rankLine=dailyPhrase([
+    `Kamu lagi nomor 1 dari ${ranking.length} karyawan dengan nilai ${leader.compliance}%. Pertahankan takhtanya!`,
+    `Posisi puncak punya kamu, ${me.name}! Nilai kepatuhanmu ${leader.compliance}%. Tetap konsisten ya!`,
+    `Saat ini kamu pemimpin tim dengan nilai ${leader.compliance}%. Jangan kasih celah, tetap sat-set!`
+  ],seed);
+  else if(myRank>0)rankLine=dailyPhrase([
+    `Kamu ada di peringkat ${myRank+1} dari ${ranking.length}. ${leader.name} masih memimpin dengan ${leader.compliance}%. Ayo kejar!`,
+    `Ranking kamu sekarang #${myRank+1}. Puncak klasemen ditempati ${leader.name} (${leader.compliance}%). Masih ada kesempatan buat naik!`,
+    `Posisimu #${myRank+1} dari ${ranking.length}, sementara ${leader.name} lagi nomor 1. Gas terus, jangan berhenti berkembang!`
+  ],seed);
+  else rankLine=`Belum masuk peringkat bulan ini. Lengkapi laporan sesuai jadwal dulu, ya. ${leader?`${leader.name} sementara memimpin dengan ${leader.compliance}%.`:''}`;
+  const intros=count>=5?dailyPhrase([
+    `🔥 Wih, keren ${me.name}! 7 hari ini kamu aktif banget. Rak makin rapi, kerja makin sat-set!`,
+    `🌟 Produktif terus, ${me.name}! Laporanmu lagi konsisten. Pertahankan kebiasaan bagus ini!`,
+    `👏 Mantul, ${me.name}! Kamu rajin setor laporan minggu ini. Tim jadi makin solid!`
+  ],seed):count<=2?dailyPhrase([
+    `💪 Ayo ${me.name}, waktunya gas lagi! Yuk tambah konsisten kirim laporan sesuai jadwal.`,
+    `⏰ Hei ${me.name}, jangan sampai laporan kelewat! Cek rak, foto yang jelas, lalu kirim.`,
+    `🚀 Masih bisa dikejar, ${me.name}! Atur ritme dan pastikan laporan hari kerja tidak tertinggal.`
+  ],seed):dailyPhrase([
+    `👏 Nice, ${me.name}! Ritmemu mulai terjaga. Tinggal poles lagi biar makin mantap!`,
+    `⚡ Oke punya, ${me.name}! Kamu sudah di jalur yang benar. Jaga konsistensi sampai akhir bulan!`,
+    `🎯 Progress bagus, ${me.name}! Terus rapikan hasil kerja dan jangan putus semangat.`
+  ],seed);
+  const closers=dailyPhrase([
+    'Gas terus, progres kecil tiap hari bisa jadi lompatan besar!',
+    'Jaga kualitas, jaga kekompakan, dan buktikan kamu bisa naik!',
+    'Tetap semangat, Angkasa Mart makin kuat kalau timnya kompak!'
+  ],seed+count);
+  el.className=count<=2?'member-message reminder':'member-message';
+  el.innerHTML=`<strong>${intros}</strong><p>${rankLine} ${closers}</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
+}
   if(count>=5){
     el.className='member-message';
     el.innerHTML=`<strong>🔥 Wih, keren ${esc(me.name)}!</strong><p>7 hari terakhir kamu rajin banget kirim laporan. Rak makin rapi, kerjaan makin sat-set! ${rankLine} Pertahankan, jangan kasih kendor!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
