@@ -666,7 +666,13 @@ async function openCamera(type){
   try{cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});$('cameraVideo').srcObject=cameraStream;$('cameraMsg').textContent='Kamera aktif. Arahkan ke rak lalu tekan Ambil foto.';}
   catch(e){closeCamera();alert('Kamera tidak dapat dibuka: '+e.message+'. Pastikan izin kamera aktif dan aplikasi dibuka melalui HTTPS.');}
 }
-function closeCamera(){ifasync function renderMemberMessage(){
+function closeCamera(){
+  if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;}
+  if($('cameraVideo'))$('cameraVideo').srcObject=null;
+  if($('cameraModal'))$('cameraModal').classList.add('hidden');
+  cameraTarget=null;
+}
+async function renderMemberMessage(){
   const el=$('memberMotivation');if(!el)return;
   const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-6);
   const recent=getLogicalReports().filter(r=>r.employeeId===me.id&&new Date((r.date||'')+'T00:00:00')>=cutoff),count=recent.length;
