@@ -406,7 +406,9 @@ function renderMonthly(){
       pending:er.filter(r=>r.status==='Menunggu').length,
       correction:er.filter(r=>r.status==='Perlu diperbaiki').length,photoPoints,
       workDays,offDays,unplannedDays,missed,compliance};
-  }).sort((a,b)=>b.photoPoints-a.photoPoints||(b.compliance??-1)-(a.compliance??-1)||a.name.localeCompare(b.name));
+  // Peringkat utama memakai persentase kepatuhan, bukan jumlah poin mentah.
+  // Dengan begitu karyawan yang merangkap kasir dan memiliki lebih sedikit rak tetap dinilai proporsional.
+  }).sort((a,b)=>(b.compliance??-1)-(a.compliance??-1)||b.photoPoints-a.photoPoints||a.name.localeCompare(b.name));
   $('monthlySummary').textContent=`${month}: ${rows.length} laporan unik • ${approved} foto disetujui • ${pending} menunggu • ${correction} perlu diperbaiki. Kepatuhan hanya dihitung dari tanggal yang jadwalnya sudah diatur.`;
   const ranked=data.filter(x=>x.compliance!==null);
   const leader=ranked[0];
