@@ -203,7 +203,7 @@ async function loadAppData(){
       time:isNaN(dt.getTime())?'':dt.toLocaleTimeString('id-ID'),
       tasks:cs.filter(c=>c.is_completed).map(c=>c.item_name),
       allTasks:cs,photo:after?.signedUrl||'',before:before?.signedUrl||'',
-      photos:rp.map(p=>({id:p.id,reportId:p.report_id,url:p.signedUrl||'',type:p.photo_type||'after',uploadedAt:p.uploaded_at||p.captured_at||'',error:p.signedError||'',reviewStatus:p.review_status||'pending',reviewNote:p.review_note||'',reviewedAt:p.reviewed_at||'',replacementOf:p.replacement_of||null})),
+      photos:rp.map(p=>({id:p.id,reportId:p.report_id,storagePath:p.storage_path||'',url:p.signedUrl||'',type:p.photo_type||'after',uploadedAt:p.uploaded_at||p.captured_at||'',error:p.signedError||'',reviewStatus:p.review_status||'pending',reviewNote:p.review_note||'',reviewedAt:p.reviewed_at||'',replacementOf:p.replacement_of||null})),
       photoPath:after?.storage_path||'',photoError:after?.signedError||(!after?'Data foto tidak ditemukan untuk laporan ini.':''),note:r.employee_note||'',
       status:statusLabel(r.status),dbStatus:r.status,adminNote:r.admin_note||'',score:r.score
     };
@@ -710,6 +710,40 @@ function startCorrection(reportId){
   $('sendMsg').textContent='';$('sendMsg').className='';
   $('myRack').scrollIntoView({behavior:'smooth',block:'center'});
 }
+async function exactPhotoHash(blob){
+  const bytes=await blob.arrayBuffer();
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function isPreviouslySentExactPhoto(file){
+  const candidate=await compress(file);
+  const candidateHash=await exactPhotoHash(candidate);
+  const excludedIds=new Set();
+  if(correctionOf){
+    excludedIds.add(correctionOf.id);
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const report of state.reports){
+        if(report.originalReportId&&excludedIds.has(report.originalReportId)&&!excludedIds.has(report.id)){
+          excludedIds.add(report.id);changed=true;
+        }
+      }
+    }
+  }
+  const priorPhotos=state.reports
+    .filter(report=>report.employeeId===me.id&&!excludedIds.has(report.id))
+    .flatMap(report=>(report.photos||[]).map(photo=>({...photo,reportDate:report.date})))
+    .filter(photo=>photo.storagePath);
+  for(const photo of priorPhotos){
+    try{
+      const {data,error}=await sb.storage.from(PHOTO_BUCKET).download(photo.storagePath);
+      if(error||!data)continue;
+      if(await exactPhotoHash(data)===candidateHash)return photo;
+    }catch(e){/* Foto lama yang tidak dapat diakses tidak menghentikan pengiriman. */}
+  }
+  return null;
+}
 async function sendReport(){
   if(replacingPhotoId)return sendPhotoReplacement();
   if(me.role!=='admin' && state.employees.find(e=>e.id===me.id)?.isActive===false){alert('Akun Anda sudah nonaktif dan tidak dapat mengirim laporan baru.');return;}
@@ -720,6 +754,14 @@ async function sendReport(){
   if(!afterFile)return alert('Wajib mengambil foto sesudah menggunakan kamera langsung.');
   if(!afterFile.type||!afterFile.type.startsWith('image/'))return alert('File foto sesudah harus berupa gambar.');
   if(beforeFile&&(!beforeFile.type||!beforeFile.type.startsWith('image/')))return alert('File foto sebelum harus berupa gambar.');
+  // Tolak hanya foto yang identik dengan foto lama milik karyawan ini.
+  // Foto dalam rangkaian laporan yang sedang diperbaiki dikecualikan.
+  const duplicateAfter=await isPreviouslySentExactPhoto(afterFile);
+  if(duplicateAfter)return alert(`Foto sesudah ini sama persis dengan foto yang pernah dikirim pada ${duplicateAfter.reportDate}. Silakan ambil foto terbaru.`);
+  if(beforeFile){
+    const duplicateBefore=await isPreviouslySentExactPhoto(beforeFile);
+    if(duplicateBefore)return alert(`Foto sebelum ini sama persis dengan foto yang pernah dikirim pada ${duplicateBefore.reportDate}. Silakan ambil foto terbaru.`);
+  }
   if(afterFile.size>10*1024*1024||(beforeFile&&beforeFile.size>10*1024*1024))return alert('Ukuran setiap foto maksimal 10 MB.');
   // Batas foto harian dihitung dari seluruh rak yang ditugaskan kepada karyawan.
   const assignedRackCount=state.racks.filter(r=>r.ownerId===me.id).length;
