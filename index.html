@@ -660,9 +660,16 @@ function renderMemberMessage(){
   const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-6);
   const recent=getLogicalReports().filter(r=>r.employeeId===me.id&&new Date((r.date||'')+'T00:00:00')>=cutoff),count=recent.length;
   const points=recent.reduce((sum,r)=>sum+(r.approvedPhotoPoints||0),0);
-  if(count>=5){el.className='member-message';el.innerHTML=`<strong>🌟 Kerja bagus, ${esc(me.name)}!</strong><p>Terima kasih sudah rajin mengirim laporan dan menjaga rak tetap bersih serta rapi. Konsistensi Anda membantu Angkasa Mart memberikan pengalaman belanja yang nyaman. Pertahankan semangatnya!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;}
-  else if(count<=2){el.className='member-message reminder';el.innerHTML=`<strong>💪 Yuk, lebih konsisten mengirim laporan, ${esc(me.name)}.</strong><p>Dalam 7 hari terakhir laporan yang tercatat masih ${count}. Mohon periksa rak tanggung jawab dan kirim foto serta checklist secara rutin sesuai jadwal kerja. Jika sedang libur atau tidak bertugas, abaikan pengingat ini.</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui.</div>`;}
-  else{el.className='member-message';el.innerHTML=`<strong>👏 Terima kasih atas usaha Anda, ${esc(me.name)}!</strong><p>Anda sudah mulai menjaga konsistensi laporan. Terus tingkatkan ketepatan waktu dan pastikan foto memperlihatkan kondisi rak dengan jelas.</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui.</div>`;}
+  if(count>=5){
+    el.className='member-message';
+    el.innerHTML=`<strong>🔥 Wih, keren ${esc(me.name)}!</strong><p>7 hari terakhir kamu rajin banget kirim laporan. Rak makin rapi, kerjaan makin sat-set! Pertahankan, jangan kasih kendor. Angkasa Mart makin kece berkat kontribusimu!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;
+  }else if(count<=2){
+    el.className='member-message reminder';
+    el.innerHTML=`<strong>💪 Ayo, ${esc(me.name)}, waktunya gas lagi!</strong><p>Laporanmu baru ${count} dalam 7 hari terakhir. Yuk lebih konsisten cek rak dan kirim foto plus checklist sesuai jadwal. Sedikit demi sedikit, yang penting jangan sampai kelewatan. Kalau sedang libur, santai, pengingat ini bisa diabaikan!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui.</div>`;
+  }else{
+    el.className='member-message';
+    el.innerHTML=`<strong>👏 Nice, ${esc(me.name)}! Kamu sudah mulai konsisten.</strong><p>Tinggal tingkatkan lagi ritmenya. Pastikan foto jelas, checklist lengkap, dan laporan masuk tepat waktu. Gas terus, biar hasilmu makin naik!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui.</div>`;
+  }
 }
 function renderEmployee(){
   const racks=state.racks.filter(r=>r.ownerId===me.id);
