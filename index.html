@@ -655,20 +655,47 @@ function compress(file){
     im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Foto tidak dapat dibaca.'));};im.src=url;
   });
 }
+function getCurrentMonthEmployeeRanking(){
+  const month=dateNow().slice(0,7);
+  const rows=getLogicalReports().filter(r=>String(r.date||'').slice(0,7)===month);
+  const daysInMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
+  return state.employees.map(e=>{
+    const er=rows.filter(r=>r.employeeId===e.id);
+    const racks=state.racks.filter(r=>r.ownerId===e.id);
+    const photoPoints=er.reduce((sum,r)=>sum+(r.approvedPhotoPoints||0),0);
+    let workDays=0,missed=0;
+    for(let day=1;day<=daysInMonth;day++){
+      const date=`${month}-${String(day).padStart(2,'0')}`;
+      const schedule=state.schedules.find(x=>x.employee_id===e.id&&x.work_date===date);
+      if(!schedule||schedule.day_status==='off')continue;
+      workDays++;
+      for(const rack of racks)if(!er.some(r=>r.rackId===rack.id&&r.date===date))missed++;
+    }
+    const obligations=workDays*racks.length;
+    const compliance=obligations?Math.round(((obligations-missed)/obligations)*100):null;
+    return{name:e.name,id:e.id,photoPoints,compliance};
+  }).filter(x=>x.compliance!==null)
+    .sort((a,b)=>b.compliance-a.compliance||b.photoPoints-a.photoPoints||a.name.localeCompare(b.name));
+}
 function renderMemberMessage(){
   const el=$('memberMotivation');if(!el)return;
   const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-6);
   const recent=getLogicalReports().filter(r=>r.employeeId===me.id&&new Date((r.date||'')+'T00:00:00')>=cutoff),count=recent.length;
   const points=recent.reduce((sum,r)=>sum+(r.approvedPhotoPoints||0),0);
+  const ranking=getCurrentMonthEmployeeRanking();
+  const myRank=ranking.findIndex(x=>x.id===me.id);
+  const leader=ranking[0];
+  const rankText=myRank>=0?`Peringkat bulan ini: #${myRank+1} dari ${ranking.length} karyawan. ${leader?`Posisi teratas saat ini: ${leader.name} (${leader.compliance}%).`:''}`:'Peringkat bulan ini belum tersedia karena jadwal kerja belum lengkap.';
+  const rankLine=myRank>=0?`Kamu sekarang di peringkat ${myRank+1}, dan ${leader.name} sedang memimpin dengan nilai ${leader.compliance}%. Terus kejar, kesempatan naik masih terbuka!`:`Yuk lengkapi laporan sesuai jadwal supaya peringkatmu bisa mulai dihitung. ${leader?`Saat ini ${leader.name} ada di posisi teratas dengan nilai ${leader.compliance}%.`:''}`;
   if(count>=5){
     el.className='member-message';
-    el.innerHTML=`<strong>🔥 Wih, keren ${esc(me.name)}!</strong><p>7 hari terakhir kamu rajin banget kirim laporan. Rak makin rapi, kerjaan makin sat-set! Pertahankan, jangan kasih kendor. Angkasa Mart makin kece berkat kontribusimu!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;
+    el.innerHTML=`<strong>🔥 Wih, keren ${esc(me.name)}!</strong><p>7 hari terakhir kamu rajin banget kirim laporan. Rak makin rapi, kerjaan makin sat-set! ${rankLine} Pertahankan, jangan kasih kendor!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
   }else if(count<=2){
     el.className='member-message reminder';
-    el.innerHTML=`<strong>💪 Ayo, ${esc(me.name)}, waktunya gas lagi!</strong><p>Laporanmu baru ${count} dalam 7 hari terakhir. Yuk lebih konsisten cek rak dan kirim foto plus checklist sesuai jadwal. Sedikit demi sedikit, yang penting jangan sampai kelewatan. Kalau sedang libur, santai, pengingat ini bisa diabaikan!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui.</div>`;
+    el.innerHTML=`<strong>💪 Ayo, ${esc(me.name)}, waktunya gas lagi!</strong><p>Laporanmu baru ${count} dalam 7 hari terakhir. Yuk lebih konsisten cek rak dan kirim foto plus checklist sesuai jadwal. ${rankLine} Sedikit demi sedikit, yang penting konsisten!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
   }else{
     el.className='member-message';
-    el.innerHTML=`<strong>👏 Nice, ${esc(me.name)}! Kamu sudah mulai konsisten.</strong><p>Tinggal tingkatkan lagi ritmenya. Pastikan foto jelas, checklist lengkap, dan laporan masuk tepat waktu. Gas terus, biar hasilmu makin naik!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui.</div>`;
+    el.innerHTML=`<strong>👏 Nice, ${esc(me.name)}! Kamu sudah mulai konsisten.</strong><p>Tinggal tingkatkan lagi ritmenya. Pastikan foto jelas, checklist lengkap, dan laporan masuk tepat waktu. ${rankLine} Gas terus, biar hasilmu makin naik!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
   }
 }
 function renderEmployee(){
