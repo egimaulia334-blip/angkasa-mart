@@ -657,8 +657,10 @@ function renderEmployee(){
   $('myRack').innerHTML=racks.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')||'<option value="">Belum ada rak ditugaskan</option>';
   const rows=getLogicalReports().filter(r=>r.employeeId===me.id);
   $('myReportBody').innerHTML=rows.map(r=>{
-    const photos=r.photos||[];
-    const rejected=photos.filter(p=>p.type==='after'&&p.reviewStatus==='needs_revision'&&!photos.some(q=>q.replacementOf===p.id));
+    const allPhotos=r.photos||[];
+    // Karyawan hanya melihat foto sesudah yang ditolak dan belum diganti.
+    const photos=allPhotos.filter(p=>p.type==='after'&&p.reviewStatus==='needs_revision'&&!allPhotos.some(q=>q.replacementOf===p.id));
+    const rejected=photos;
     const fix=rejected.map(p=>`<button class="secondary" onclick="startPhotoReplacement('${p.id}')">Ganti foto ditolak</button>`).join(' ');
     const gallery=photos.map((p,i)=>`<figure><a href="${esc(p.url||'#')}" target="_blank" rel="noopener" title="Buka foto ukuran penuh">${p.url?`<img src="${esc(p.url)}" alt="Foto ${p.type==='before'?'sebelum':'sesudah'}" loading="lazy" onerror="this.outerHTML='<div class=&quot;photo-missing&quot;>Foto gagal dimuat</div>'">`:'<div class="photo-missing">Foto belum dapat ditampilkan</div>'}</a><figcaption>${p.type==='before'?'Sebelum':'Sesudah'} • <span class="pill ${p.reviewStatus==='approved'?'':p.reviewStatus==='needs_revision'?'bad':'wait'}">${p.reviewStatus==='approved'?'Disetujui':p.reviewStatus==='needs_revision'?'Perlu diperbaiki':'Menunggu'}</span>${p.reviewNote?`<br><span class="bad">Alasan: ${esc(p.reviewNote)}</span>`:''}</figcaption></figure>`).join('');
     return `<tr><td>${esc(r.date)}</td><td>${esc(r.rack)}</td><td>${r.tasks.length}/6</td><td><span class="pill ${r.status==='Menunggu'?'wait':r.status==='Perlu diperbaiki'?'bad':''}">${esc(r.status)}</span></td><td>${esc(r.adminNote||'-')}${rejected.map(p=>`<br><small class="bad">Alasan foto: ${esc(p.reviewNote||'Perlu diperbaiki')}</small>`).join('')}</td><td><div class="photo-gallery">${gallery||'<span class="muted">Foto belum tersedia</span>'}</div></td><td>${fix||'-'}</td></tr>`;
