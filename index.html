@@ -724,17 +724,6 @@ async function renderMemberMessage(){
   el.className=count<=2?'member-message reminder':'member-message';
   el.innerHTML=`<strong>${intros}</strong><p>${rankLine} ${closers}</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
 }
-  if(count>=5){
-    el.className='member-message';
-    el.innerHTML=`<strong>🔥 Wih, keren ${esc(me.name)}!</strong><p>7 hari terakhir kamu rajin banget kirim laporan. Rak makin rapi, kerjaan makin sat-set! ${rankLine} Pertahankan, jangan kasih kendor!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
-  }else if(count<=2){
-    el.className='member-message reminder';
-    el.innerHTML=`<strong>💪 Ayo, ${esc(me.name)}, waktunya gas lagi!</strong><p>Laporanmu baru ${count} dalam 7 hari terakhir. Yuk lebih konsisten cek rak dan kirim foto plus checklist sesuai jadwal. ${rankLine} Sedikit demi sedikit, yang penting konsisten!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
-  }else{
-    el.className='member-message';
-    el.innerHTML=`<strong>👏 Nice, ${esc(me.name)}! Kamu sudah mulai konsisten.</strong><p>Tinggal tingkatkan lagi ritmenya. Pastikan foto jelas, checklist lengkap, dan laporan masuk tepat waktu. ${rankLine} Gas terus, biar hasilmu makin naik!</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui<br>${esc(rankText)}</div>`;
-  }
-}
 function renderEmployee(){
   const racks=state.racks.filter(r=>r.ownerId===me.id);
   $('myRack').innerHTML=racks.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')||'<option value="">Belum ada rak ditugaskan</option>';
