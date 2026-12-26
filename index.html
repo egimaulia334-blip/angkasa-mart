@@ -721,6 +721,14 @@ async function sendReport(){
   if(!afterFile.type||!afterFile.type.startsWith('image/'))return alert('File foto sesudah harus berupa gambar.');
   if(beforeFile&&(!beforeFile.type||!beforeFile.type.startsWith('image/')))return alert('File foto sebelum harus berupa gambar.');
   if(afterFile.size>10*1024*1024||(beforeFile&&beforeFile.size>10*1024*1024))return alert('Ukuran setiap foto maksimal 10 MB.');
+  // Batas foto harian dihitung dari seluruh rak yang ditugaskan kepada karyawan.
+  const assignedRackCount=state.racks.filter(r=>r.ownerId===me.id).length;
+  const dailyPhotoLimit=assignedRackCount>=3?10:5;
+  const uploadedToday=state.reports.filter(r=>r.employeeId===me.id&&r.date===dateNow()).reduce((sum,r)=>sum+(r.photos||[]).length,0);
+  const newPhotoCount=(beforeFile?1:0)+(afterFile?1:0);
+  if(uploadedToday+newPhotoCount>dailyPhotoLimit){
+    return alert(`Batas foto hari ini ${dailyPhotoLimit} foto untuk tanggung jawab ${assignedRackCount} rak. Sudah terkirim ${uploadedToday} foto. Anda masih dapat mengirim ${Math.max(0,dailyPhotoLimit-uploadedToday)} foto hari ini.`);
+  }
   const btn=$('sendBtn');btn.disabled=true;btn.textContent='Mengirim ke server...';
   try{
     const now=new Date(),tasks=[...document.querySelectorAll('#taskList input')].map((x,i)=>({item_name:TASKS[i],is_completed:x.checked}));
