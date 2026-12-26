@@ -731,8 +731,12 @@ async function isPreviouslySentExactPhoto(file){
       }
     }
   }
+  const yesterday=new Date();
+  yesterday.setDate(yesterday.getDate()-1);
+  const yesterdayKey=yesterday.getFullYear()+'-'+String(yesterday.getMonth()+1).padStart(2,'0')+'-'+String(yesterday.getDate()).padStart(2,'0');
+  // Bandingkan hanya dengan foto yang dikirim tepat satu hari sebelumnya.
   const priorPhotos=state.reports
-    .filter(report=>report.employeeId===me.id&&!excludedIds.has(report.id))
+    .filter(report=>report.employeeId===me.id&&report.date===yesterdayKey&&!excludedIds.has(report.id))
     .flatMap(report=>(report.photos||[]).map(photo=>({...photo,reportDate:report.date})))
     .filter(photo=>photo.storagePath);
   for(const photo of priorPhotos){
