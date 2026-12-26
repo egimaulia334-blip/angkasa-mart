@@ -883,9 +883,25 @@ async function sendReport(){
   }finally{btn.disabled=false;btn.textContent=correctionOf?'Kirim ulang laporan perbaikan →':'Kirim laporan sekarang →';}
 }
 window.addEventListener('load',()=>{
-  const saved=JSON.parse(localStorage.getItem(CONFIG_KEY)||'null');
-  const cfg=(saved?.url&&saved?.key)?saved:{url:SUPABASE_URL_DEFAULT,key:SUPABASE_PUBLISHABLE_KEY};
-  $('sbUrl').value=cfg.url;$('sbKey').value=cfg.key;
+  // Pulihkan koneksi dengan aman. Data localStorage yang rusak/kosong
+  // tidak boleh membuat aplikasi tertahan di halaman Hubungkan Supabase.
+  let saved=null;
+  try{
+    const raw=localStorage.getItem(CONFIG_KEY);
+    if(raw)saved=JSON.parse(raw);
+  }catch(error){
+    console.warn('Konfigurasi lokal tidak terbaca, memakai konfigurasi bawaan.',error);
+    try{localStorage.removeItem(CONFIG_KEY);}catch(_){}
+  }
+  const savedValid=saved&&typeof saved.url==='string'&&saved.url.trim()&&
+    typeof saved.key==='string'&&saved.key.trim()&&
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(saved.url.trim())&&
+    (saved.key.trim().startsWith('sb_publishable_')||saved.key.trim().startsWith('eyJ'));
+  const cfg=savedValid
+    ? {url:saved.url.trim().replace(/\/+$/,''),key:saved.key.trim()}
+    : {url:SUPABASE_URL_DEFAULT,key:SUPABASE_PUBLISHABLE_KEY};
+  $('sbUrl').value=cfg.url;
+  $('sbKey').value=cfg.key;
   initClient(cfg);
   $('configView').classList.add('hidden');
   $('loginView').classList.remove('hidden');
