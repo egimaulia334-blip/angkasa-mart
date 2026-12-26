@@ -375,14 +375,14 @@ function renderDaily(){
   $('dailyBody').innerHTML=out.map(x=>`<tr><td><b>${esc(x.employee)}</b></td><td>${esc(x.rack)}</td><td><span class="pill ${x.status==='Belum mengirim'?'bad':x.status==='Menunggu persetujuan'?'wait':''}">${esc(x.status)}</span></td><td><b>${esc(x.score)}</b></td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada data karyawan.</td></tr>';
 }
 function monthlyMotivation(person,index,ranking){
-  if(person.compliance===null)return `Semangat ${person.name}! Lengkapi jadwal dan mulai kumpulkan laporan terbaikmu.`;
-  if(index===0)return `🏆 Hebat ${person.name}! Kamu berada di posisi teratas. Pertahankan konsistensi dan bantu tim ikut maju!`;
+  if(person.compliance===null)return `Semangat ${person.name}! Mulai lengkapi laporan pada setiap hari kerja agar nilaimu segera masuk peringkat. Kami yakin kamu bisa!`;
+  if(index===0)return `🏆 Hebat ${person.name}! Saat ini kamu di peringkat 1 dengan kepatuhan ${person.compliance}%. Pertahankan semangat dan bantu tim terus maju!`;
   const above=ranking.slice(0,index).filter(x=>x.compliance!==null).at(-1);
-  if(!above)return `Semangat ${person.name}! Terus tingkatkan konsistensi laporanmu.`;
+  if(!above)return `Ayo ${person.name}! Pertahankan konsistensi dan terus tingkatkan hasil kerjamu!`;
   const gap=Math.max(0,above.compliance-person.compliance);
-  if(gap===0)return `Ayo ${person.name}! Nilaimu sudah menyamai ${above.name}. Satu dorongan lagi untuk merebut posisi di atas!`;
-  if(gap<=5)return `Ayo ${person.name}! Tinggal ${gap} poin persentase lagi untuk menyusul ${above.name}. Kamu pasti bisa!`;
-  return `Ayo ${person.name}! Terus kejar ${above.name}. Tingkatkan ketepatan laporan dan kelengkapan rak, sedikit demi sedikit naik peringkat!`;
+  if(gap===0)return `Ayo ${person.name}! Kamu di peringkat ${index+1} dan nilaimu sama dengan ${above.name}. Terus jaga konsistensi untuk naik ke posisi berikutnya!`;
+  if(gap<=5)return `Ayo ${person.name}! Kamu di peringkat ${index+1}. Tinggal ${gap} poin persentase untuk menyusul ${above.name}. Sedikit lagi, terus semangat!`;
+  return `Tetap semangat ${person.name}! Kamu di peringkat ${index+1}. Jadikan ${above.name} sebagai target berikutnya. Tingkatkan ketepatan laporan dan kelengkapan rak agar nilaimu terus naik!`;
 }
 function renderMonthly(){
   const month=$('monthlyMonth').value||dateNow().slice(0,7);
