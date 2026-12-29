@@ -809,7 +809,7 @@ async function sendPhotoReplacement(){
     $('sendMsg').className='toast';$('sendMsg').textContent='Foto pengganti berhasil dikirim. Foto lain dan checklist tetap tersimpan.';
     await loadAppData();renderEmployee();
   }catch(e){$('sendMsg').className='toast err';$('sendMsg').textContent='Gagal mengirim foto pengganti: '+(e.message||'Periksa izin Supabase.');}
-  finally{btn.disabled=false;btn.textContent=replacingPhotoId?'Kirim foto pengganti →':'Kirim laporan sekarang →';}
+  finally{btn.disabled=false;btn.textContent=replacingPhotoId?'Kirim foto pengganti →':'Kirim semua foto sekaligus →';}
 }
 function startCorrection(reportId){
   const logical=getLogicalReports().find(r=>(r.id===reportId||r.latestReportId===reportId)&&r.employeeId===me.id);
@@ -913,7 +913,7 @@ async function handleSendTap(event){
   }finally{
     if(button.isConnected){
       button.disabled=false;
-      button.textContent=replacingPhotoId?'Kirim foto pengganti →':(correctionOf?'Kirim ulang laporan perbaikan →':'Kirim laporan sekarang →');
+      button.textContent=replacingPhotoId?'Kirim foto pengganti →':(correctionOf?'Kirim ulang laporan perbaikan →':'Kirim semua foto sekaligus →');
     }
   }
 }
@@ -1042,7 +1042,7 @@ async function sendReport(){
   }catch(e){
     console.error(e);$('sendMsg').className='toast err';
     $('sendMsg').textContent='Belum berhasil mengirim: '+(e.message||'Periksa koneksi dan kebijakan akses Supabase.');
-  }finally{btn.disabled=false;btn.textContent=correctionOf?'Kirim ulang laporan perbaikan →':'Kirim laporan sekarang →';}
+  }finally{btn.disabled=false;btn.textContent=correctionOf?'Kirim ulang laporan perbaikan →':'Kirim semua foto sekaligus →';}
 }
 window.addEventListener('load',()=>{
   // Pulihkan koneksi dengan aman. Data localStorage yang rusak/kosong
