@@ -1001,6 +1001,8 @@ async function sendPhotoReplacement(){
   if(!old)return alert('Foto asal tidak ditemukan. Muat ulang halaman.');
   const btn=$('sendBtn');btn.disabled=true;btn.textContent='Mengunggah foto pengganti...';
   try{
+    const duplicate=await isPreviouslySentExactPhoto(file);
+    if(duplicate)throw new Error(`Foto sama persis pernah dikirim pada minggu ini (${duplicate.reportDate}). Silakan ambil foto terbaru.`);
     const blob=await compress(file),path=`${me.id}/${old.reportId}/after_${Date.now()}.jpg`;
     const {error:uErr}=await sb.storage.from(PHOTO_BUCKET).upload(path,blob,{contentType:'image/jpeg',upsert:false});if(uErr)throw uErr;
     const {error:pErr}=await sb.from('report_photos').insert({report_id:old.reportId,storage_path:path,captured_at:new Date().toISOString(),uploaded_at:new Date().toISOString(),photo_type:'after',replacement_of:old.id});if(pErr)throw pErr;
@@ -1067,33 +1069,21 @@ async function exactPhotoHash(blob){
 async function isPreviouslySentExactPhoto(file){
   const candidate=await compress(file);
   const candidateHash=await exactPhotoHash(candidate);
-  const excludedIds=new Set();
-  if(correctionOf){
-    excludedIds.add(correctionOf.id);
-    let changed=true;
-    while(changed){
-      changed=false;
-      for(const report of state.reports){
-        if(report.originalReportId&&excludedIds.has(report.originalReportId)&&!excludedIds.has(report.id)){
-          excludedIds.add(report.id);changed=true;
-        }
-      }
-    }
-  }
-  const yesterday=new Date();
-  yesterday.setDate(yesterday.getDate()-1);
-  const yesterdayKey=yesterday.getFullYear()+'-'+String(yesterday.getMonth()+1).padStart(2,'0')+'-'+String(yesterday.getDate()).padStart(2,'0');
-  // Bandingkan hanya dengan foto yang dikirim tepat satu hari sebelumnya.
+  // Tolak foto identik yang pernah dikirim siapa pun sejak Senin pada minggu berjalan.
+  const weekStart=currentWeekStart(),today=dateNow();
   const priorPhotos=state.reports
-    .filter(report=>report.employeeId===me.id&&report.date===yesterdayKey&&!excludedIds.has(report.id))
-    .flatMap(report=>(report.photos||[]).map(photo=>({...photo,reportDate:report.date})))
+    .filter(report=>String(report.date||'')>=weekStart&&String(report.date||'')<=today)
+    .flatMap(report=>(report.photos||[]).map(photo=>({...photo,reportDate:report.date,employeeName:report.employee||'karyawan lain'})))
     .filter(photo=>photo.storagePath);
   for(const photo of priorPhotos){
     try{
       const {data,error}=await sb.storage.from(PHOTO_BUCKET).download(photo.storagePath);
-      if(error||!data)continue;
+      if(error||!data)throw new Error('Foto pembanding tidak dapat diperiksa.');
       if(await exactPhotoHash(data)===candidateHash)return photo;
-    }catch(e){/* Foto lama yang tidak dapat diakses tidak menghentikan pengiriman. */}
+    }catch(e){
+      // Jangan izinkan lolos diam-diam jika foto lama gagal diperiksa.
+      throw new Error('Pemeriksaan foto lama gagal. Coba lagi sebelum mengirim laporan.');
+    }
   }
   return null;
 }
@@ -1145,7 +1135,7 @@ async function sendBatchReport(){
   for(const file of allFiles){
     if(!file.type?.startsWith('image/'))return alert('Ada foto yang tidak valid. Ambil ulang menggunakan kamera.');
     const duplicate=await isPreviouslySentExactPhoto(file);
-    if(duplicate)return alert(`Foto sama persis dengan foto yang pernah dikirim kemarin (${duplicate.reportDate}). Silakan ambil foto terbaru.`);
+    if(duplicate)return alert(`Foto sama persis pernah dikirim pada minggu ini (${duplicate.reportDate}). Silakan ambil foto terbaru.`);
   }
   const groups=new Map();
   pendingRackPhotos.forEach(p=>{if(!groups.has(p.rackId))groups.set(p.rackId,[]);groups.get(p.rackId).push(p);});
