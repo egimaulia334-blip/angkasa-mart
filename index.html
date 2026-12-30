@@ -797,8 +797,8 @@ function photoLimit(){
 }
 function renderPhotoQueue(){
   const limit=photoLimit(),count=$('photoQueueCount'),list=$('photoQueue'),bath=$('bathroomPhotoState');
-  if($('photoLimitText'))$('photoLimitText').textContent=`Batas maksimal ${limit} foto rak hari ini. Pilih rak sebelum setiap pengambilan foto.`;
-  if(count)count.textContent=`${pendingRackPhotos.length} dari ${limit} foto rak terkumpul.`;
+  if($('photoLimitText'))$('photoLimitText').textContent=`Wajib pilih ${limit} kolom rak yang berbeda dan ambil ${limit} foto rak. Satu kolom = satu foto.`;
+  if(count)count.textContent=`${pendingRackPhotos.length} dari ${limit} kolom dan foto rak terkumpul.`;
   if(list)list.innerHTML=pendingRackPhotos.map((p,i)=>`<div class="photo-queue-item"><img src="${p.preview}" alt="Foto rak"><b>${esc(p.rackName)}</b><div class="small muted">Foto ${i+1}</div><button type="button" class="danger" onclick="removeQueuedPhoto('${p.id}')">Hapus foto</button></div>`).join('');
   if(bath)bath.textContent=pendingBathroomPhoto?'Foto kamar mandi siap dikirim.':'Belum ada foto kamar mandi.';
   const preview=$('bathroomPreview');
@@ -1074,9 +1074,8 @@ async function sendBatchReport(){
   if(!assigned.length)return alert('Admin belum menetapkan rak untuk akun Anda.');
   const todaySchedule=state.schedules.find(x=>x.employee_id===me.id&&x.work_date===dateNow());
   if(todaySchedule?.day_status==='off')return alert('Hari ini terjadwal LIBUR. Jika ada perubahan jadwal, hubungi admin terlebih dahulu.');
-  if(!pendingRackPhotos.length)return alert('Ambil minimal 1 foto rak menggunakan kamera langsung.');
+  if(pendingRackPhotos.length!==limit)return alert(`Belum bisa dikirim. Pilih tepat ${limit} kolom rak yang berbeda dan ambil ${limit} foto rak. Saat ini baru ${pendingRackPhotos.length} foto.`);
   if(!pendingBathroomPhoto)return alert('Foto kamar mandi wajib diambil langsung menggunakan kamera.');
-  if(pendingRackPhotos.length>limit)return alert(`Batas foto rak hari ini adalah ${limit} foto.`);
   if(pendingRackPhotos.some(p=>!assigned.some(r=>r.id===p.rackId)))return alert('Ada foto yang tidak cocok dengan penugasan rak akun ini. Muat ulang halaman.');
   const rackCounts=new Map();pendingRackPhotos.forEach(p=>rackCounts.set(p.rackId,(rackCounts.get(p.rackId)||0)+1));
   if([...rackCounts.values()].some(n=>n>1))return alert('Setiap kolom rak hanya boleh memiliki satu foto. Hapus foto tambahan sebelum mengirim.');
