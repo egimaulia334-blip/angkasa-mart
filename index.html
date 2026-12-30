@@ -333,33 +333,19 @@ function defaultRackOwner(code){const c=String(code).toUpperCase();if(/^BC/.test
 function renderRackMap(targetId){
  const target=$(targetId);if(!target)return;
  const legend=Object.entries(ANGKASA8_OWNER_COLORS).map(([n,c])=>`<span><i class="rack-map-dot" style="background:${c}"></i>${n}</span>`).join('');
- const cells=ANGKASA8_RACK_CELLS.map(([code,row,col])=>{const dbRack=state.racks.find(r=>String(r.name).trim().toUpperCase()===code.toUpperCase());const freezerRack=/^T00[5-7]$/.test(code)?state.racks.find(r=>String(r.name).trim().toUpperCase()==='RAK DI ATAS FREEZER'):null;const sourceRack=dbRack||freezerRack;const codeKey=String(code).trim().toUpperCase();const owner=/^(DE\d*|D\d+)/.test(codeKey)?'Silvia':/^E\d+/.test(codeKey)?'Dian':sourceRack?state.employees.find(e=>e.id===sourceRack.ownerId)?.name:defaultRackOwner(code);const ownerColorKey=Object.keys(ANGKASA8_OWNER_COLORS).find(n=>n.toLowerCase()===String(owner||'').trim().toLowerCase());const color=ANGKASA8_OWNER_COLORS[ownerColorKey]||'#64748b';const ok=!!sourceRack&&state.reports.some(r=>r.rackId===sourceRack.id&&r.date===dateNow()&&(r.photos||[]).some(p=>p.type==='after'&&p.reviewStatus==='approved'));const click=me?.role==='admin'?`onclick="assignMapRack('${code}')"`:me?.role==='employee'?`onclick="selectMapRack('${code}')"`:'';
+ const cells=ANGKASA8_RACK_CELLS.map(([code,row,col])=>{const dbRack=state.racks.find(r=>String(r.name).trim().toUpperCase()===code.toUpperCase());const freezerRack=/^T00[5-7]$/.test(code)?state.racks.find(r=>String(r.name).trim().toUpperCase()==='RAK DI ATAS FREEZER'):null;const sourceRack=dbRack||freezerRack;const codeKey=String(code).trim().toUpperCase();const owner=sourceRack?state.employees.find(e=>e.id===sourceRack.ownerId)?.name:defaultRackOwner(code);const ownerColorKey=Object.keys(ANGKASA8_OWNER_COLORS).find(n=>n.toLowerCase()===String(owner||'').trim().toLowerCase());const color=ANGKASA8_OWNER_COLORS[ownerColorKey]||'#64748b';const ok=!!sourceRack&&state.reports.some(r=>r.rackId===sourceRack.id&&r.date===dateNow()&&(r.photos||[]).some(p=>p.type==='after'&&p.reviewStatus==='approved'));const click=me?.role==='admin'?`onclick="assignMapRack('${code}')"`:me?.role==='employee'?`onclick="selectMapRack('${code}')"`:'';
  return `<button type="button" class="rack-map-cell ${ok?'approved':''}" ${click} title="${code} • ${owner||'Belum ditugaskan'} • ${ok?'Sudah disetujui':'Belum disetujui'}" style="grid-row:${row};grid-column:${col-3};--owner-color:${color}">${code}</button>`;}).join('');
  const label=(r,c,rs,cs,t)=>`<div class="rack-map-label" style="grid-row:${r}/span ${rs};grid-column:${c}/span ${cs}">${t}</div>`;
  target.innerHTML=`<div class="rack-map-legend">${legend}<span><i class="rack-map-dot" style="background:#e60000"></i>Sudah disetujui</span></div><p class="rack-map-summary">Kode berwarna menunjukkan penanggung jawab. Merah berarti laporan hari ini sudah disetujui. Klik kode untuk mengganti penanggung jawab (admin).</p><div class="rack-map-grid">${label(1,6,1,12,'TANGGUNG JAWAB RAK ANGKASA MART 8')}${label(2,2,1,3,'PINTU')}${label(7,1,2,3,'RAK AREA KASIR')}${label(8,4,3,1,'ROKOK')}${label(10,4,2,1,'ROKOK')}${label(8,5,4,1,'LASER')}${label(8,6,2,1,'DOS 100S')}${label(10,6,2,1,'DOS 200S')}${label(8,8,2,7,'BARANG FLOOR')}${label(8,16,2,6,'BERAS')}${label(6,7,1,7,'RAK DEPAN ROTI DAN UMKM')}${label(6,16,1,6,'RAK DI ATAS FREEZER')}${label(12,1,1,3,'RAK SABUN DAN KOSMETIK')}${label(12,4,1,3,'RAK SABUN / DETERGEN')}${label(12,7,1,3,'RAK PARFUM / KOSMETIK')}${label(12,10,1,3,'PERLENGKAPAN ANAK / TISSUE')}${label(12,13,1,3,'SUSU / MAKANAN BAYI')}${label(12,16,1,3,'MIE / MINYAK')}${label(12,19,1,3,'ROTI / BUMBU')}${label(12,22,1,3,'CHIKI / MINUMAN')}${label(26,8,1,5,'RAK POPOK DEWASA')}${label(27,9,1,5,'RAK POPOK ANAK')}${label(28,1,1,4,'RAK DETERGEN BELAKANG')}${cells}${label(28,21,1,4,'TOTAL RAK')}${label(29,21,1,4,'SUDAH DISETUJUI')}${label(30,21,1,4,'BELUM DISETUJUI')}${label(31,21,1,4,'PENCAPAIAN')}</div>`;
 }
 function selectMapRack(code){
  if(me?.role!=='employee')return;
- const codeOwner=defaultRackOwner(code);
- const myName=String(me.name||'').trim().toLowerCase();
- if(String(codeOwner||'').trim().toLowerCase()!==myName){
-  return alert('Rak '+code+' bukan tanggung jawab akun '+me.name+'.');
- }
- const assigned=state.racks.filter(r=>r.ownerId===me.id);
- if(!assigned.length)return alert('Belum ada bagian rak yang ditugaskan kepada akun ini.');
- let chosen=assigned.find(r=>String(r.name||'').trim().toUpperCase()===String(code).trim().toUpperCase());
- if(!chosen){
-  if(assigned.length===1)chosen=assigned[0];
-  else{
-   const matching=assigned.filter(r=>String(r.name||'').toLowerCase().includes(String(codeOwner).toLowerCase()));
-   chosen=matching.length===1?matching[0]:null;
-  }
- }
- if(!chosen)return alert('Kode '+code+' belum terhubung ke satu nama rak pada daftar penugasan akun ini. Admin perlu menghubungkan kode denah ke rak tersebut.');
+ const chosen=state.racks.find(r=>String(r.name||'').trim().toUpperCase()===String(code).trim().toUpperCase()&&r.description==='ANGKASA8_MAP_CODE');
+ if(!chosen)return alert('Kode '+code+' belum tersinkron. Minta admin memuat ulang aplikasi.');
+ if(chosen.ownerId!==me.id)return alert('Rak '+code+' bukan tanggung jawab akun '+me.name+'.');
  $('myRack').value=chosen.id;
  openCamera('after');
 }
-
 async function assignMapRack(code){
  if(me?.role!=='admin')return;
  let rack=state.racks.find(r=>String(r.name).trim().toUpperCase()===code.toUpperCase());
@@ -376,7 +362,7 @@ async function assignMapRack(code){
  }catch(e){alert('Gagal mengganti tanggung jawab: '+(e.message||'Periksa izin database.'));}
 }
 function renderAdmin(){
-  $('statEmp').textContent=state.employees.filter(e=>e.isActive).length;$('statRack').textContent=state.racks.length;
+  $('statEmp').textContent=state.employees.filter(e=>e.isActive).length;$('statRack').textContent=new Set(ANGKASA8_RACK_CELLS.map(x=>x[0])).size;
   const logical=getLogicalReports();
   $('statToday').textContent=logical.filter(r=>r.date===dateNow()).length;
   $('statWait').textContent=logical.filter(r=>r.status==='Menunggu').length;
@@ -641,7 +627,7 @@ function printLowActivity(){
   w.document.write(`<!doctype html><html><head><title>${title}</title><style>body{font:13px Arial;padding:24px;color:#18283d}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #bbb;padding:8px;text-align:left}th{background:#eef2f7}</style></head><body><h1>${title}</h1><p>${summary}</p>${table}<script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();
 }
 function renderEmployees(){
-  $('employeeBody').innerHTML=state.employees.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.username)}</td><td>${state.racks.filter(r=>r.ownerId===e.id).map(r=>esc(r.name)).join(', ')||'Belum ditugaskan'}</td><td><span class="pill ${e.isActive?'':'bad'}">${e.isActive?'Aktif':'Nonaktif'}</span></td><td><div class="actions"><button class="secondary" onclick="activateUsername('${e.id}')">Atur username login</button><button class="${e.isActive?'danger':'gold'}" onclick="${e.isActive?`removeEmployee('${e.id}')`:`toggleEmployeeStatus('${e.id}')`}">${e.isActive?'Hapus akun':'Aktifkan kembali'}</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada karyawan.</td></tr>';
+  $('employeeBody').innerHTML=state.employees.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.username)}</td><td>${state.racks.filter(r=>r.ownerId===e.id&&r.description!=='ANGKASA8_MAP_CODE').map(r=>esc(r.name)).join(', ')||'Belum ditugaskan'}</td><td><span class="pill ${e.isActive?'':'bad'}">${e.isActive?'Aktif':'Nonaktif'}</span></td><td><div class="actions"><button class="secondary" onclick="activateUsername('${e.id}')">Atur username login</button><button class="${e.isActive?'danger':'gold'}" onclick="${e.isActive?`removeEmployee('${e.id}')`:`toggleEmployeeStatus('${e.id}')`}">${e.isActive?'Hapus akun':'Aktifkan kembali'}</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada karyawan.</td></tr>';
 }
 async function toggleEmployeeStatus(userId){
   const employee=state.employees.find(e=>e.id===userId); if(!employee)return;
@@ -658,13 +644,14 @@ async function toggleEmployeeStatus(userId){
   }
 }
 function renderRacks(){
+  const regularRacks=state.racks.filter(r=>r.description!=='ANGKASA8_MAP_CODE');
   const employeeOptions='<option value="">Pilih karyawan</option>'+state.employees.filter(e=>e.isActive).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
   $('rackOwner').innerHTML=employeeOptions;
   $('rackAssignOwner').innerHTML=employeeOptions;
   const counts={};
-  $('rackSelect').innerHTML='<option value="">Pilih rak terdaftar</option>'+state.racks.map(r=>{
+  $('rackSelect').innerHTML='<option value="">Pilih rak terdaftar</option>'+regularRacks.map(r=>{
     counts[r.name]=(counts[r.name]||0)+1;
-    const duplicateTotal=state.racks.filter(x=>x.name===r.name).length;
+    const duplicateTotal=regularRacks.filter(x=>x.name===r.name).length;
     const suffix=duplicateTotal>1?` (Entri ${counts[r.name]})`:'';
     const current=state.employees.find(e=>e.id===r.ownerId)?.name||'Belum ditugaskan';
     return `<option value="${esc(r.id)}">${esc(r.name+suffix)} · ${esc(current)}</option>`;
@@ -674,7 +661,7 @@ function renderRacks(){
     nayla:{bg:'#993300',fg:'#fff'},rafli:{bg:'#ffc000',fg:'#332600'},
     rahmad:{bg:'#7030a0',fg:'#fff'},leo:{bg:'#e60000',fg:'#fff'}
   };
-  $('rackBody').innerHTML=state.racks.map(r=>{
+  $('rackBody').innerHTML=regularRacks.map(r=>{
     const owner=state.employees.find(e=>e.id===r.ownerId);
     const key=(owner?.name||'').toLowerCase().replace(/[^a-z]/g,'');
     const color=responsibilityColors[key]||{bg:'#e8eef5',fg:'#26384d'};
@@ -904,7 +891,7 @@ function renderEmployee(){
   if(!correctionOf&&!replacingPhotoId){$('normalCaptureTools').classList.remove('hidden');$('correctionPhotoTools').classList.add('hidden');}
   renderPhotoQueue();
   renderRackMap("rackMapEmployee");
-  const racks=state.racks.filter(r=>r.ownerId===me.id);
+  const racks=state.racks.filter(r=>r.ownerId===me.id&&r.description!=='ANGKASA8_MAP_CODE');
   $('myRack').innerHTML=racks.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')||'<option value="">Belum ada rak ditugaskan</option>';
   const rows=getLogicalReports().filter(r=>r.employeeId===me.id&&r.status==='Perlu diperbaiki');
   $('myReportBody').innerHTML=rows.map(r=>{
