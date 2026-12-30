@@ -110,6 +110,7 @@ const TASKS = [
 ];
 let sb = null, me = null, correctionOf = null, replacingPhotoId = null;
 let state = { employees: [], racks: [], reports: [], schedules: [] };
+let liveRankingChannel=null, liveRefreshTimer=null, liveRefreshBusy=false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateNow = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
@@ -150,7 +151,30 @@ async function login(){
   $('loginMsg').textContent='Menghubungkan...';
   const {data,error}=await sb.auth.signInWithPassword({email,password});
   if(error){$('loginMsg').textContent='Login gagal: '+error.message;return;}
-  try{await loadAppData();enterApp();}catch(e){await sb.auth.signOut();$('loginMsg').textContent='Login berhasil, tetapi data profil belum dapat dibaca: '+e.message;}
+  try{await loadAppData();enterApp();setupLiveRankingRefresh();}catch(e){await sb.auth.signOut();$('loginMsg').textContent='Login berhasil, tetapi data profil belum dapat dibaca: '+e.message;}
+}
+function setupLiveRankingRefresh(){
+  if(!sb||!me)return;
+  if(liveRankingChannel)sb.removeChannel(liveRankingChannel);
+  liveRankingChannel=sb.channel('angkasa-live-ranking-'+me.id);
+  ['reports','employee_schedules','rack_assignments','racks','profiles'].forEach(table=>{
+    liveRankingChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>{
+      if(liveRefreshTimer)clearTimeout(liveRefreshTimer);
+      liveRefreshTimer=setTimeout(async()=>{
+        if(liveRefreshBusy||!me)return;
+        liveRefreshBusy=true;
+        try{
+          await loadAppData();
+          if(me?.role==='admin')renderAdmin();
+          else renderEmployee();
+        }catch(error){console.warn('Pembaruan peringkat otomatis tertunda:',error);}
+        finally{liveRefreshBusy=false;liveRefreshTimer=null;}
+      },600);
+    });
+  });
+  liveRankingChannel.subscribe(status=>{
+    if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Pembaruan langsung peringkat belum tersambung:',status);
+  });
 }
 async function loadAppData(){
   const {data:{user}}=await sb.auth.getUser();
@@ -280,6 +304,8 @@ function enterApp(){
   else renderEmployee();
 }
 async function logout(){
+  if(liveRefreshTimer){clearTimeout(liveRefreshTimer);liveRefreshTimer=null;}
+  if(liveRankingChannel&&sb){await sb.removeChannel(liveRankingChannel);liveRankingChannel=null;}
   if(sb) await sb.auth.signOut();
   me=null;state={employees:[],racks:[],reports:[],schedules:[]};
   $('appView').classList.add('hidden');$('loginView').classList.remove('hidden');$('logoutBtn').classList.add('hidden');$('userName').textContent='';
@@ -442,7 +468,7 @@ function renderMonthly(){
       workDays,offDays,unplannedDays,missed,compliance};
   // Peringkat utama memakai persentase kepatuhan, bukan jumlah poin mentah.
   // Dengan begitu karyawan yang merangkap kasir dan memiliki lebih sedikit rak tetap dinilai proporsional.
-  }).sort((a,b)=>(b.compliance??-1)-(a.compliance??-1)||b.photoPoints-a.photoPoints||a.name.localeCompare(b.name));
+  }).sort((a,b)=>(b.compliance??-1)-(a.compliance??-1)||a.name.localeCompare(b.name));
   $('monthlySummary').textContent=`${month}: ${rows.length} laporan unik • ${approved} foto disetujui • ${pending} menunggu • ${correction} perlu diperbaiki. Kepatuhan hanya dihitung dari tanggal yang jadwalnya sudah diatur.`;
   const ranked=data.filter(x=>x.compliance!==null);
   const leader=ranked[0];
@@ -726,7 +752,7 @@ async function renderMemberMessage(){
   try{
     const {data,error}=await sb.rpc('get_employee_monthly_leaderboard',{p_month:month});
     if(error)throw error;
-    ranking=(data||[]).map(x=>({id:x.employee_id,name:x.employee_name,compliance:Number(x.compliance),photoPoints:Number(x.photo_points||0)}));
+    ranking=(data||[]).map(x=>({id:x.employee_id,name:x.employee_name,compliance:Number(x.compliance),photoPoints:Number(x.photo_points||0)})).sort((a,b)=>b.compliance-a.compliance||a.name.localeCompare(b.name));
   }catch(error){
     console.error('Gagal memuat peringkat seluruh karyawan:',error);
     el.className='member-message';
