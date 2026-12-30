@@ -608,7 +608,18 @@ function renderRacks(){
     const current=state.employees.find(e=>e.id===r.ownerId)?.name||'Belum ditugaskan';
     return `<option value="${esc(r.id)}">${esc(r.name+suffix)} · ${esc(current)}</option>`;
   }).join('');
-  $('rackBody').innerHTML=state.racks.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(state.employees.find(e=>e.id===r.ownerId)?.name||'-')}</td><td><div class="actions"><button class="secondary" onclick="editRack('${r.id}')">Edit nama</button><button class="danger" onclick="removeRack('${r.id}')">Hapus</button></div></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Belum ada rak.</td></tr>';
+  const responsibilityColors={
+    dian:{bg:'#993300',fg:'#fff'},silvia:{bg:'#00a651',fg:'#fff'},
+    nayla:{bg:'#0874c9',fg:'#fff'},rafli:{bg:'#8064a2',fg:'#fff'},
+    rahmad:{bg:'#ffc000',fg:'#332600'},leo:{bg:'#e60000',fg:'#fff'}
+  };
+  $('rackBody').innerHTML=state.racks.map(r=>{
+    const owner=state.employees.find(e=>e.id===r.ownerId);
+    const key=(owner?.name||'').toLowerCase().replace(/[^a-z]/g,'');
+    const color=responsibilityColors[key]||{bg:'#e8eef5',fg:'#26384d'};
+    const ownerLabel=owner?.name||'Belum ditugaskan';
+    return `<tr><td>${esc(r.name)}</td><td><span style="display:inline-block;padding:5px 10px;border-radius:8px;background:${color.bg};color:${color.fg};font-weight:700">${esc(ownerLabel)}</span></td><td><div class="actions"><button class="secondary" onclick="editRack('${r.id}')">Edit nama</button><button class="danger" onclick="removeRack('${r.id}')">Hapus</button></div></td></tr>`;
+  }).join('')||'<tr><td colspan="3" class="empty">Belum ada rak.</td></tr>';
 }
 async function saveRackAssignment(){
   const rackId=$('rackSelect').value,ownerId=$('rackAssignOwner').value;
