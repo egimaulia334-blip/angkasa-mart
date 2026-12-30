@@ -809,8 +809,14 @@ function setCapturedPhoto(type,file){
   state.textContent=`Foto kamera siap • ${(file.size/1024).toFixed(0)} KB`;
 }
 function photoLimit(){
-  const assigned=state.racks.filter(r=>r.ownerId===me?.id).length;
-  return assigned>=4?10:5;
+  // Kode pada denah (C005, D002, BC009, dan sejenisnya) adalah kolom pilihan foto,
+  // bukan jumlah kelompok rak yang menjadi tanggung jawab karyawan.
+  // Hitung nama rak fisik/kelompok yang ditetapkan admin terlebih dahulu.
+  const assigned=state.racks.filter(r=>r.ownerId===me?.id);
+  const physicalRackCount=assigned.filter(r=>!/^[A-Z]{1,2}\\d{2,3}$/i.test(String(r.name||'').trim())).length;
+  // Akun lama yang hanya memiliki kode denah tetap memakai hitungan penugasan lama.
+  const responsibilityCount=physicalRackCount||assigned.length;
+  return responsibilityCount>=4?10:5;
 }
 function renderPhotoQueue(){
   const limit=photoLimit(),count=$('photoQueueCount'),list=$('photoQueue'),bath=$('bathroomPhotoState');
