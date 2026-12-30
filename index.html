@@ -405,9 +405,19 @@ function renderAdmin(){
   renderReports();renderDaily();renderMonthly();renderLowActivity();renderEmployees();renderRacks();renderSchedules();renderAdminRackOverview();renderRackMap("rackMapAdmin");renderRackMap("rackMapEmployee");
 }
 function viewPhoto(id){
-  const r=getLogicalReports().find(x=>x.id===id||x.latestReportId===id);
-  if(!r)return alert('Data laporan tidak ditemukan.');
-  $('photoTitle').textContent=`Foto laporan • ${r.employee} • ${r.rack} • ${r.chainCount||1} kali pengiriman`;
+  const logical=getLogicalReports();
+  const selected=logical.find(x=>x.id===id||x.latestReportId===id);
+  if(!selected)return alert('Data laporan tidak ditemukan.');
+  // Satu pengiriman batch menyimpan satu baris per rak di database.
+  // Satukan untuk galeri berdasarkan karyawan, tanggal, dan waktu kirim yang sama.
+  const batch=logical.filter(x=>x.employeeId===selected.employeeId&&x.date===selected.date&&x.submittedAt===selected.submittedAt);
+  const r=batch.length>1?{
+    ...selected,
+    rack:batch.map(x=>x.rack).filter((v,i,a)=>a.indexOf(v)===i).join(', '),
+    photos:batch.flatMap(x=>x.photos||[]),
+    chainCount:batch.reduce((n,x)=>n+(x.chainCount||1),0)
+  }:selected;
+  $('photoTitle').textContent=`Foto laporan • ${r.employee} • ${r.rack} • ${batch.length>1?batch.length+' rak dalam satu pengiriman':(r.chainCount||1)+' kali pengiriman'}`;
   $('photoLoadError').classList.add('hidden');
   const gallery=$('photoGallery');
   const photos=(r.photos||[]).slice().sort((a,b)=>String(a.uploadedAt).localeCompare(String(b.uploadedAt)));
@@ -422,7 +432,8 @@ function viewPhoto(id){
       const reviewLabel=p.reviewStatus==='approved'?'Disetujui':p.reviewStatus==='needs_revision'?'Perlu diperbaiki':'Menunggu';
       const reviewClass=p.reviewStatus==='approved'?'':p.reviewStatus==='needs_revision'?'bad':'wait';
       const controls=me?.role==='admin'&&p.type==='after'?`<div class="actions" style="margin-top:8px"><button onclick="reviewPhoto('${p.id}','approved')">Setujui +10 poin</button><button class="danger" onclick="reviewPhoto('${p.id}','needs_revision')">Perlu diperbaiki</button></div>`:'';
-      return `<figure>${p.url?`<img src="${esc(p.url)}" alt="${kind} pengiriman ${i+1}" loading="lazy" onerror="this.outerHTML='<div class=&quot;photo-missing&quot;>Foto gagal dimuat. Periksa file di Storage Supabase.</div>'">`:`<div class="photo-missing">Tautan foto tidak tersedia${p.error?': '+esc(p.error):''}</div>`}<figcaption>${kind} • Foto ${i+1} dari ${photos.length}<br>${esc(stamp)}<br><span class="pill ${reviewClass}">${reviewLabel}</span>${p.reviewNote?`<br>${esc(p.reviewNote)}`:''}${p.type==='after'&&p.reviewStatus==='approved'?'<br><b>+10 poin</b>':''}${controls}</figcaption></figure>`;
+      const rackLabel=batch.length>1&&p.type==='after'?(logical.find(x=>(x.photos||[]).some(q=>q.id===p.id))?.rack||'Foto rak'):'';
+      return `<figure>${p.url?`<img src="${esc(p.url)}" alt="${kind} pengiriman ${i+1}" loading="lazy" onerror="this.outerHTML='<div class=&quot;photo-missing&quot;>Foto gagal dimuat. Periksa file di Storage Supabase.</div>'">`:`<div class="photo-missing">Tautan foto tidak tersedia${p.error?': '+esc(p.error):''}</div>`}<figcaption>${kind}${rackLabel?' • '+esc(rackLabel):''} • Foto ${i+1} dari ${photos.length}<br>${esc(stamp)}<br><span class="pill ${reviewClass}">${reviewLabel}</span>${p.reviewNote?`<br>${esc(p.reviewNote)}`:''}${p.type==='after'&&p.reviewStatus==='approved'?'<br><b>+10 poin</b>':''}${controls}</figcaption></figure>`;
     }).join('');
   }
   $('photoModal').classList.remove('hidden');$('photoModal').style.display='flex';
@@ -456,8 +467,26 @@ async function reviewPhoto(photoId,status){
 function closePhoto(e){if(e&&e.target!==$('photoModal'))return;$('photoModal').classList.add('hidden');$('photoModal').style.display='none';$('photoGallery').innerHTML='';}
 function renderReports(){
   const d=$('dateFilter').value,s=$('statusFilter').value;
-  const rows=getLogicalReports().filter(r=>(!d||r.date===d)&&(!s||r.status===s));
-  $('reportBody').innerHTML=rows.map(r=>`<tr><td>${esc(r.date)}<br><span class="muted">${esc(r.time)}</span>${r.chainCount>1?`<br><small class="muted">${r.chainCount} kali pengiriman dalam satu laporan</small>`:''}</td><td><b>${esc(r.employee)}</b><br>${esc(r.rack)}</td><td>${r.tasks.length}/6</td><td>${(r.photos&&r.photos.length)?`<button class="secondary" onclick="viewPhoto('${r.id}')">📷 Lihat foto (${r.photos.length})</button>`:'-'}</td><td><span class="pill ${r.status==='Menunggu'?'wait':r.status==='Perlu diperbaiki'?'bad':''}">${esc(r.status)}</span><br><small>${esc(r.adminNote)} • ${r.approvedPhotoPoints||0} poin foto</small>${me?.role==='admin'?`<div class="actions"><small class="muted">Periksa dan setujui foto satu per satu melalui tombol di galeri.</small></div>`:''}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada laporan masuk.</td></tr>';
+  const logical=getLogicalReports().filter(r=>(!d||r.date===d)&&(!s||r.status===s));
+  const batches=new Map();
+  logical.forEach(r=>{
+    const key=`${r.employeeId}|${r.date}|${r.submittedAt}`;
+    if(!batches.has(key))batches.set(key,[]);
+    batches.get(key).push(r);
+  });
+  const rows=[...batches.values()].map(batch=>{
+    const first=batch[0],photos=batch.flatMap(r=>r.photos||[]);
+    const statuses=batch.map(r=>r.status);
+    const status=statuses.includes('Perlu diperbaiki')?'Perlu diperbaiki':statuses.every(x=>x==='Disetujui')?'Disetujui':'Menunggu';
+    const rackNames=batch.map(r=>r.rack).filter((v,i,a)=>a.indexOf(v)===i);
+    const tasks=Math.max(0,...batch.map(r=>(r.tasks||[]).length));
+    return {...first,rack:rackNames.join(', '),batchCount:batch.length,photos,status,
+      tasks:Array.from({length:tasks},(_,i)=>i),
+      approvedPhotoPoints:batch.reduce((n,r)=>n+(r.approvedPhotoPoints||0),0),
+      adminNote:[...new Set(batch.map(r=>r.adminNote).filter(Boolean))].join(' • '),
+      batchReportIds:batch.map(r=>r.id)};
+  });
+  $('reportBody').innerHTML=rows.map(r=>`<tr><td>${esc(r.date)}<br><span class="muted">${esc(r.time)}</span>${r.batchCount>1?`<br><small class="muted">${r.batchCount} rak dalam satu pengiriman</small>`:r.chainCount>1?`<br><small class="muted">${r.chainCount} kali pengiriman dalam satu laporan</small>`:''}</td><td><b>${esc(r.employee)}</b><br>${esc(r.rack)}</td><td>${r.tasks.length}/6</td><td>${(r.photos&&r.photos.length)?`<button class="secondary" onclick="viewPhoto('${r.id}')">📷 Lihat foto (${r.photos.length})</button>`:'-'}</td><td><span class="pill ${r.status==='Menunggu'?'wait':r.status==='Perlu diperbaiki'?'bad':''}">${esc(r.status)}</span><br><small>${esc(r.adminNote)} • ${r.approvedPhotoPoints||0} poin foto</small>${me?.role==='admin'?`<div class="actions"><small class="muted">Periksa dan setujui foto satu per satu melalui tombol di galeri.</small></div>`:''}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada laporan masuk.</td></tr>';
 }
 function renderDaily(){
   const d=$('dailyDate').value||dateNow(),logical=getLogicalReports(),out=[];let submitted=0,missing=0,pending=0,off=0,unscheduled=0;
