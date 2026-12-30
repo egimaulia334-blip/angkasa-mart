@@ -592,7 +592,7 @@ function renderRacks(){
     const current=state.employees.find(e=>e.id===r.ownerId)?.name||'Belum ditugaskan';
     return `<option value="${esc(r.id)}">${esc(r.name+suffix)} · ${esc(current)}</option>`;
   }).join('');
-  $('rackBody').innerHTML=state.racks.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(state.employees.find(e=>e.id===r.ownerId)?.name||'-')}</td><td><button class="danger" onclick="removeRack('${r.id}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Belum ada rak.</td></tr>';
+  $('rackBody').innerHTML=state.racks.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(state.employees.find(e=>e.id===r.ownerId)?.name||'-')}</td><td><div class="actions"><button class="secondary" onclick="editRack('${r.id}')">Edit nama</button><button class="danger" onclick="removeRack('${r.id}')">Hapus</button></div></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Belum ada rak.</td></tr>';
 }
 async function saveRackAssignment(){
   const rackId=$('rackSelect').value,ownerId=$('rackAssignOwner').value;
@@ -652,6 +652,24 @@ async function addRack(){
   const {error:aErr}=await sb.from('rack_assignments').insert({employee_id:ownerId,rack_id:r.id});
   if(aErr){alert('Rak dibuat, tetapi penugasan gagal: '+aErr.message);await loadAppData();renderAdmin();return;}
   $('newRack').value='';await loadAppData();renderAdmin();
+}
+async function editRack(id){
+  if(me?.role!=='admin')return alert('Hanya admin yang dapat mengubah nama rak.');
+  const rack=state.racks.find(r=>r.id===id);
+  if(!rack)return alert('Rak tidak ditemukan. Muat ulang halaman lalu coba lagi.');
+  const nextName=prompt('Ubah nama rak. Riwayat laporan tetap tersimpan:',rack.name);
+  if(nextName===null)return;
+  const name=nextName.trim();
+  if(!name)return alert('Nama rak tidak boleh kosong.');
+  if(name===rack.name)return;
+  try{
+    const {error}=await sb.from('racks').update({rack_name:name}).eq('id',id);
+    if(error)throw error;
+    alert('Nama rak berhasil diperbarui. Riwayat laporan dan penanggung jawab tetap terhubung.');
+    await loadAppData();renderAdmin();
+  }catch(e){
+    alert('Gagal mengubah nama rak: '+(e.message||'Periksa izin UPDATE tabel racks di Supabase.'));
+  }
 }
 async function removeRack(id){
   const rack=state.racks.find(r=>r.id===id);
