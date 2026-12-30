@@ -358,7 +358,10 @@ function renderRackMap(targetId){
   const sourceRack=state.racks.find(r=>String(r.name).trim().toUpperCase()===code.toUpperCase());
   const freezerRack=/^T00[5-7]$/.test(code)?state.racks.find(r=>String(r.name).trim().toUpperCase()==='RAK DI ATAS FREEZER'):null;
   const rack=sourceRack||freezerRack,owner=rack?state.employees.find(e=>e.id===rack.ownerId)?.name:defaultRackOwner(code);
-  const ownerColorKey=Object.keys(ANGKASA8_OWNER_COLORS).find(n=>n.toLowerCase()===String(owner||'').trim().toLowerCase()),color=ANGKASA8_OWNER_COLORS[ownerColorKey]||'#64748b';
+  const ownerName=String(owner||'').trim().toLowerCase();
+  const ownerColorKey=Object.keys(ANGKASA8_OWNER_COLORS).find(n=>n.toLowerCase()===ownerName)||
+    (ownerName.startsWith('dian')?'Dian':ownerName.startsWith('silvia')?'Silvia':ownerName.startsWith('nayla')?'Nayla':ownerName.startsWith('rafli')?'Rafli':ownerName.startsWith('rahmad')?'Rahmad':ownerName.startsWith('leo')?'Leo':null);
+  const color=ANGKASA8_OWNER_COLORS[ownerColorKey]||'#64748b';
   const weeklyRackReports= rack?state.reports.filter(r=>r.rackId===rack.id&&isCurrentWeek(r.date)):[];
   const approved=weeklyRackReports.some(r=>{const after=(r.photos||[]).filter(p=>p.type==='after');return after.length>0&&after.every(p=>p.reviewStatus==='approved');});
   const pending=!!rack&&(pendingRackPhotos.some(p=>p.rackId===rack.id)||weeklyRackReports.some(r=>(r.photos||[]).some(p=>p.type==='after'&&p.reviewStatus!=='approved')));
