@@ -810,7 +810,7 @@ function setCapturedPhoto(type,file){
 }
 function photoLimit(){
   const assigned=state.racks.filter(r=>r.ownerId===me?.id).length;
-  return assigned>=3?10:5;
+  return assigned>=4?10:5;
 }
 function renderPhotoQueue(){
   const limit=photoLimit(),count=$('photoQueueCount'),list=$('photoQueue'),bath=$('bathroomPhotoState');
