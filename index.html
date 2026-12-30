@@ -813,7 +813,7 @@ function photoLimit(){
   // bukan jumlah kelompok rak yang menjadi tanggung jawab karyawan.
   // Hitung nama rak fisik/kelompok yang ditetapkan admin terlebih dahulu.
   const assigned=state.racks.filter(r=>r.ownerId===me?.id);
-  const physicalRackCount=assigned.filter(r=>!/^[A-Z]{1,2}\\d{2,3}$/i.test(String(r.name||'').trim())).length;
+  const physicalRackCount=assigned.filter(r=>!/^[A-Z]{1,2}\d{2,3}$/i.test(String(r.name||'').trim())).length;
   // Akun lama yang hanya memiliki kode denah tetap memakai hitungan penugasan lama.
   const responsibilityCount=physicalRackCount||assigned.length;
   return responsibilityCount>=4?10:5;
