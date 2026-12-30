@@ -340,24 +340,26 @@ function renderRackMap(targetId){
 }
 function selectMapRack(code){
  if(me?.role!=='employee')return;
- const assigned=state.racks.filter(r=>r.ownerId===me.id);
- if(!assigned.length)return alert('Belum ada rak yang ditugaskan kepada akun ini.');
- let chosen=null;
- if(assigned.length===1)chosen=assigned[0];
- else{
-  const menu=assigned.map((r,i)=>`${i+1}. ${r.name}`).join('\\n');
-  const answer=prompt('Kode denah '+code+'. Pilih bagian rak yang akan difoto:\\n'+menu+'\\nMasukkan nomor rak:');
-  if(answer===null)return;
-  chosen=assigned[Number(answer)-1];
-  if(!chosen)return alert('Nomor rak tidak valid.');
+ const codeOwner=defaultRackOwner(code);
+ const myName=String(me.name||'').trim().toLowerCase();
+ if(String(codeOwner||'').trim().toLowerCase()!==myName){
+  return alert('Rak '+code+' bukan tanggung jawab akun '+me.name+'.');
  }
+ const assigned=state.racks.filter(r=>r.ownerId===me.id);
+ if(!assigned.length)return alert('Belum ada bagian rak yang ditugaskan kepada akun ini.');
+ let chosen=assigned.find(r=>String(r.name||'').trim().toUpperCase()===String(code).trim().toUpperCase());
+ if(!chosen){
+  if(assigned.length===1)chosen=assigned[0];
+  else{
+   const matching=assigned.filter(r=>String(r.name||'').toLowerCase().includes(String(codeOwner).toLowerCase()));
+   chosen=matching.length===1?matching[0]:null;
+  }
+ }
+ if(!chosen)return alert('Kode '+code+' belum terhubung ke satu nama rak pada daftar penugasan akun ini. Admin perlu menghubungkan kode denah ke rak tersebut.');
  $('myRack').value=chosen.id;
- $('myRack').dispatchEvent(new Event('change',{bubbles:true}));
- $('myRack').scrollIntoView({behavior:'smooth',block:'center'});
- $('myRack').focus();
- const msg=$('sendMsg');
- if(msg)msg.textContent='Rak dipilih dari denah: '+code+' • '+chosen.name+'. Silakan ambil foto.';
+ openCamera('after');
 }
+
 async function assignMapRack(code){
  if(me?.role!=='admin')return;
  let rack=state.racks.find(r=>String(r.name).trim().toUpperCase()===code.toUpperCase());
