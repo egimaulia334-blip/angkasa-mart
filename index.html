@@ -609,9 +609,9 @@ function renderRacks(){
     return `<option value="${esc(r.id)}">${esc(r.name+suffix)} · ${esc(current)}</option>`;
   }).join('');
   const responsibilityColors={
-    dian:{bg:'#993300',fg:'#fff'},silvia:{bg:'#00a651',fg:'#fff'},
-    nayla:{bg:'#0874c9',fg:'#fff'},rafli:{bg:'#8064a2',fg:'#fff'},
-    rahmad:{bg:'#ffc000',fg:'#332600'},leo:{bg:'#e60000',fg:'#fff'}
+    dian:{bg:'#0874c9',fg:'#fff'},silvia:{bg:'#00a651',fg:'#fff'},
+    nayla:{bg:'#993300',fg:'#fff'},rafli:{bg:'#ffc000',fg:'#332600'},
+    rahmad:{bg:'#7030a0',fg:'#fff'},leo:{bg:'#e60000',fg:'#fff'}
   };
   $('rackBody').innerHTML=state.racks.map(r=>{
     const owner=state.employees.find(e=>e.id===r.ownerId);
