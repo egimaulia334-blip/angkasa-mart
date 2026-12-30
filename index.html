@@ -1073,7 +1073,7 @@ async function isPreviouslySentExactPhoto(file){
   const weekStart=currentWeekStart(),today=dateNow();
   const priorPhotos=state.reports
     .filter(report=>String(report.date||'')>=weekStart&&String(report.date||'')<=today)
-    .flatMap(report=>(report.photos||[]).map(photo=>({...photo,reportDate:report.date,employeeName:report.employee||'karyawan lain'})))
+    .flatMap(report=>(report.photos||[]).filter(photo=>photo.type==='after').map(photo=>({...photo,reportDate:report.date,employeeName:report.employee||'karyawan lain'})))
     .filter(photo=>photo.storagePath);
   for(const photo of priorPhotos){
     try{
