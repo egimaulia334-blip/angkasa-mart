@@ -343,7 +343,7 @@ function selectMapRack(code){
  const chosen=state.racks.find(r=>String(r.name||'').trim().toUpperCase()===String(code).trim().toUpperCase()&&r.description==='ANGKASA8_MAP_CODE');
  if(!chosen)return alert('Kode '+code+' belum tersinkron. Minta admin memuat ulang aplikasi.');
  if(chosen.ownerId!==me.id)return alert('Rak '+code+' bukan tanggung jawab akun '+me.name+'.');
- $('myRack').value=chosen.id;
+ const selector=$('myRack');let option=[...selector.options].find(o=>o.value===chosen.id);if(!option){option=document.createElement('option');option.value=chosen.id;option.textContent=code;selector.appendChild(option);}selector.value=chosen.id;
  openCamera('after');
 }
 async function assignMapRack(code){
