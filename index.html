@@ -852,7 +852,7 @@ function photoLimit(){
 }
 function renderPhotoQueue(){
   const limit=photoLimit(),count=$('photoQueueCount'),list=$('photoQueue'),bath=$('bathroomPhotoState');
-  if($('photoLimitText'))$('photoLimitText').textContent=`Wajib pilih ${limit} kolom rak yang berbeda dan ambil ${limit} foto rak. Satu kolom = satu foto.`;
+  if($('photoLimitText'))$('photoLimitText').textContent=limit===5?'Wajib pilih tepat 5 kolom rak yang berbeda dan ambil 5 foto rak. Satu kolom = satu foto.':'Wajib pilih minimal 5 dan maksimal 10 kolom rak yang berbeda, lalu ambil foto sesuai jumlah kolom. Satu kolom = satu foto.';
   if(count)count.textContent=`${pendingRackPhotos.length} dari ${limit} kolom dan foto rak terkumpul.`;
   if(list)list.innerHTML=pendingRackPhotos.map((p,i)=>`<div class="photo-queue-item"><img src="${p.preview}" alt="Foto rak"><b>${esc(p.rackName)}</b><div class="small muted">Foto ${i+1}</div><button type="button" class="danger" onclick="removeQueuedPhoto('${p.id}')">Hapus foto</button></div>`).join('');
   if(bath)bath.textContent=pendingBathroomPhoto?'Foto kamar mandi siap dikirim.':'Belum ada foto kamar mandi.';
@@ -1129,7 +1129,7 @@ async function sendBatchReport(){
   if(!assigned.length)return alert('Admin belum menetapkan rak untuk akun Anda.');
   const todaySchedule=state.schedules.find(x=>x.employee_id===me.id&&x.work_date===dateNow());
   if(todaySchedule?.day_status==='off')return alert('Hari ini terjadwal LIBUR. Jika ada perubahan jadwal, hubungi admin terlebih dahulu.');
-  if(pendingRackPhotos.length!==limit)return alert(`Belum bisa dikirim. Pilih tepat ${limit} kolom rak yang berbeda dan ambil ${limit} foto rak. Saat ini baru ${pendingRackPhotos.length} foto.`);
+  if(pendingRackPhotos.length<5||pendingRackPhotos.length>limit)return alert(limit===5?`Untuk tanggung jawab 3 rak, wajib tepat 5 foto rak. Saat ini baru ${pendingRackPhotos.length} foto.`:`Untuk tanggung jawab 4 rak atau lebih, wajib minimal 5 dan maksimal 10 foto rak. Saat ini ${pendingRackPhotos.length} foto.`);
   if(!pendingBathroomPhoto)return alert('Foto kamar mandi wajib diambil langsung menggunakan kamera.');
   if(pendingRackPhotos.some(p=>!assigned.some(r=>r.id===p.rackId)))return alert('Ada foto yang tidak cocok dengan penugasan rak akun ini. Muat ulang halaman.');
   const rackCounts=new Map();pendingRackPhotos.forEach(p=>rackCounts.set(p.rackId,(rackCounts.get(p.rackId)||0)+1));
