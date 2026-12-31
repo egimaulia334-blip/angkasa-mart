@@ -557,7 +557,7 @@ function renderMonthly(){
   const correction=rows.filter(r=>r.status==='Perlu diperbaiki').length;
   $('monthTotal').textContent=rows.length;$('monthApproved').textContent=approved;$('monthPending').textContent=pending;$('monthCorrection').textContent=correction;
   const daysInMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
-  const data=state.employees.map(e=>{
+  const data=state.employees.filter(e=>e.isActive===true).map(e=>{
     const er=rows.filter(r=>r.employeeId===e.id);
     const racks=state.racks.filter(r=>r.ownerId===e.id);
     const photoPoints=er.reduce((sum,r)=>sum+(r.approvedPhotoPoints||0),0);
