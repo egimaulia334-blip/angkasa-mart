@@ -919,32 +919,45 @@ async function renderMemberMessage(){
   const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-6);
   const recent=getLogicalReports().filter(r=>r.employeeId===me.id&&new Date((r.date||'')+'T00:00:00')>=cutoff),count=recent.length;
   const points=recent.reduce((sum,r)=>sum+(r.approvedPhotoPoints||0),0);
-  const month=dateNow().slice(0,7);
+  const weekStart=currentWeekStart();
   let ranking=[];
   try{
-    const {data,error}=await sb.rpc('get_employee_monthly_leaderboard',{p_month:month});
+    const {data,error}=await sb.rpc('get_employee_weekly_leaderboard',{p_week_start:weekStart});
     if(error)throw error;
-    ranking=(data||[]).map(x=>({id:x.employee_id,name:x.employee_name,compliance:Number(x.compliance),photoPoints:Number(x.photo_points||0)})).sort((a,b)=>b.compliance-a.compliance||a.name.localeCompare(b.name));
+    ranking=(data||[]).map(x=>({
+      id:x.employee_id,name:x.employee_name,
+      completedRacks:Number(x.completed_racks||0),
+      totalRacks:Number(x.total_racks||0),
+      completionAt:x.completion_at||null,
+      elapsedSeconds:x.elapsed_seconds===null?null:Number(x.elapsed_seconds),
+      isComplete:x.is_complete===true
+    }));
   }catch(error){
-    console.error('Gagal memuat peringkat seluruh karyawan:',error);
+    console.error('Gagal memuat peringkat mingguan:',error);
     el.className='member-message';
-    el.innerHTML=`<strong>📊 Peringkat belum bisa dimuat, ${esc(me.name)}.</strong><p>Data peringkat seluruh tim sedang tidak tersedia. Silakan muat ulang halaman beberapa saat lagi.</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;
+    el.innerHTML=`<strong>📊 Peringkat mingguan belum bisa dimuat, ${esc(me.name)}.</strong><p>Data peringkat tim sedang tidak tersedia. Silakan muat ulang halaman beberapa saat lagi.</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;
     return;
   }
   const myRank=ranking.findIndex(x=>x.id===me.id),leader=ranking[0],seed=Math.max(0,myRank);
-  const rankText=myRank>=0?`Peringkat bulan ini: #${myRank+1} dari ${ranking.length} karyawan.`:'Peringkat bulan ini belum tersedia untuk akunmu.';
+  const myScore=ranking[myRank];
+  const rankText=myRank>=0?`Peringkat minggu ini: #${myRank+1} dari ${ranking.length} karyawan.`:'Peringkat minggu ini belum tersedia untuk akunmu.';
+  const durationText=seconds=>{
+    if(seconds===null||seconds===undefined)return 'belum selesai';
+    const total=Math.max(0,Math.floor(seconds/60)),days=Math.floor(total/1440),hours=Math.floor((total%1440)/60),mins=total%60;
+    return [days?`${days} hari`:'',hours?`${hours} jam`:'',`${mins} menit`].filter(Boolean).join(' ');
+  };
   let rankLine;
-  if(myRank===0)rankLine=dailyPhrase([
-    `Kamu lagi nomor 1 dari ${ranking.length} karyawan dengan nilai ${leader.compliance}%. Pertahankan takhtanya!`,
-    `Posisi puncak punya kamu, ${me.name}! Nilai kepatuhanmu ${leader.compliance}%. Tetap konsisten ya!`,
-    `Saat ini kamu pemimpin tim dengan nilai ${leader.compliance}%. Jangan kasih celah, tetap sat-set!`
+  if(myRank===0&&myScore?.isComplete)rankLine=dailyPhrase([
+    `🏆 Kamu paling cepat menyelesaikan semua ${myScore.totalRacks} rak minggu ini! Semua sudah disetujui admin. Pertahankan kualitasnya!`,
+    `Posisi puncak minggu ini milikmu, ${me.name}! Semua ${myScore.totalRacks} rak sudah disetujui admin dalam ${durationText(myScore.elapsedSeconds)}.`,
+    `Mantap! Kamu jadi yang pertama menuntaskan seluruh tanggung jawab rak dan mendapat persetujuan admin minggu ini.`
   ],seed);
-  else if(myRank>0)rankLine=dailyPhrase([
-    `Kamu ada di peringkat ${myRank+1} dari ${ranking.length}. ${leader.name} masih memimpin dengan ${leader.compliance}%. Ayo kejar!`,
-    `Ranking kamu sekarang #${myRank+1}. Puncak klasemen ditempati ${leader.name} (${leader.compliance}%). Masih ada kesempatan buat naik!`,
-    `Posisimu #${myRank+1} dari ${ranking.length}, sementara ${leader.name} lagi nomor 1. Gas terus, jangan berhenti berkembang!`
+  else if(myScore?.isComplete)rankLine=dailyPhrase([
+    `Semua ${myScore.totalRacks} rakmu sudah disetujui. Waktu penyelesaianmu ${durationText(myScore.elapsedSeconds)}. ${leader?.name||'Karyawan teratas'} menyelesaikan lebih cepat minggu ini.`,
+    `Tuntas! Seluruh rak sudah disetujui admin. Saat ini kamu di peringkat #${myRank+1}; tetap jaga kualitas dan kecepatan.`
   ],seed);
-  else rankLine=`Belum masuk peringkat bulan ini. Lengkapi laporan sesuai jadwal dulu, ya. ${leader?`${leader.name} sementara memimpin dengan ${leader.compliance}%.`:''}`;
+  else if(myScore)rankLine=`Kamu sudah menyelesaikan ${myScore.completedRacks} dari ${myScore.totalRacks} rak minggu ini. Peringkat dihitung setelah semua rak disetujui admin. Selesaikan sisanya dengan teliti, ya.`;
+  else rankLine='Belum ada data tanggung jawab rak untuk minggu ini.';
   const intros=count>=5?dailyPhrase([
     `🔥 Wih, keren ${me.name}! 7 hari ini kamu aktif banget. Rak makin rapi, kerja makin sat-set!`,
     `🌟 Produktif terus, ${me.name}! Laporanmu lagi konsisten. Pertahankan kebiasaan bagus ini!`,
