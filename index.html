@@ -580,7 +580,7 @@ function renderMonthly(){
     }
     const obligations=workDays*racks.length;
     const compliance=obligations?Math.round(earnedRackValue/(obligations*100)*100):null;
-    return{name:e.name,racks:racks.map(r=>r.name).join(', ')||'Belum ditugaskan',total:er.length,approved:approvedPhotos,
+    return{name:e.name,racks:racks.length?`${racks.length} rak`:'Belum ditugaskan',rackDetails:racks.map(r=>r.name).join(', ')||'Belum ditugaskan',total:er.length,approved:approvedPhotos,
       pending:er.filter(r=>r.status==='Menunggu').length,
       correction:er.filter(r=>r.status==='Perlu diperbaiki').length,photoPoints,
       workDays,offDays,unplannedDays,missed,compliance};
@@ -597,7 +597,7 @@ function renderMonthly(){
     <div class="stat"><div class="icon">🏆</div><span>Kepatuhan tertinggi</span><strong style="font-size:18px">${leader?esc(leader.name):'-'}</strong><small>${leader?leader.compliance+'%':'Belum ada jadwal'}</small></div>
     <div class="stat"><div class="icon">⭐</div><span>Total poin foto disetujui</span><strong>${storePoints}</strong><small>${employeesWithPoints} karyawan memiliki poin</small></div>
     <div class="stat"><div class="icon">📌</div><span>Kewajiban laporan terlewat</span><strong>${totalMissed}</strong><small>Akumulasi pada hari kerja terjadwal</small></div>`;
-  $('monthlyBody').innerHTML=data.map((x,i)=>`<tr><td><b>${x.compliance===null?'-':'#'+(i+1)}</b></td><td><b>${esc(x.name)}</b></td><td>${esc(x.racks)}</td><td>${x.total}</td><td>${x.approved}</td><td>${x.pending}</td><td>${x.correction}</td><td>${x.workDays}</td><td>${x.offDays}</td><td>${x.unplannedDays}</td><td>${x.missed}</td><td>${x.compliance===null?'Belum ada kewajiban':x.compliance+'%'}</td><td>${x.photoPoints} poin</td><td>${esc(monthlyMotivation(x,i,data))}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">Belum ada data karyawan.</td></tr>';
+  $('monthlyBody').innerHTML=data.map((x,i)=>`<tr><td><b>${x.compliance===null?'-':'#'+(i+1)}</b></td><td><b>${esc(x.name)}</b></td><td title="${esc(x.rackDetails)}">${esc(x.racks)}</td><td>${x.total}</td><td>${x.approved}</td><td>${x.pending}</td><td>${x.correction}</td><td>${x.workDays}</td><td>${x.offDays}</td><td>${x.unplannedDays}</td><td>${x.missed}</td><td>${x.compliance===null?'Belum ada kewajiban':x.compliance+'%'}</td><td>${x.photoPoints} poin</td><td>${esc(monthlyMotivation(x,i,data))}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">Belum ada data karyawan.</td></tr>';
   const oldNote=document.querySelector('#admin-monthly .muted.small');
   if(oldNote)oldNote.textContent='Penilaian per rak pada setiap hari kerja: disetujui 100%, perlu diperbaiki 50%, menunggu atau belum mengirim 0%. Persentase dihitung dari seluruh rak tanggung jawab pada hari kerja terjadwal; hari LIBUR tidak memiliki kewajiban laporan.';
 function exportMonthlyCSV(){
