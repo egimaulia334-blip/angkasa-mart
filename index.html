@@ -561,7 +561,11 @@ async function renderMonthly(){
   try{
     const {data:weeklyData,error:weeklyError}=await sb.rpc('get_employee_weekly_leaderboard',{p_week_start:currentWeekStart()});
     if(weeklyError)throw weeklyError;
-    (weeklyData||[]).forEach((item,index)=>weeklyOrder.set(item.employee_id,{rank:index+1,isComplete:item.is_complete===true,completed:Number(item.completed_racks||0),total:Number(item.total_racks||0),elapsed:item.elapsed_seconds===null?null:Number(item.elapsed_seconds)}));
+    let completedRank=0;
+    (weeklyData||[]).forEach(item=>{
+      const isComplete=item.is_complete===true;
+      weeklyOrder.set(item.employee_id,{rank:isComplete?++completedRank:null,isComplete,completed:Number(item.completed_racks||0),total:Number(item.total_racks||0),elapsed:item.elapsed_seconds===null?null:Number(item.elapsed_seconds)});
+    });
   }catch(error){console.error('Gagal memuat peringkat mingguan pada rekap admin:',error);}
   const data=state.employees.filter(e=>e.isActive===true).map(e=>{
     const er=rows.filter(r=>r.employeeId===e.id);
@@ -603,12 +607,12 @@ async function renderMonthly(){
   const employeesWithPoints=data.filter(x=>x.photoPoints>0).length;
   const totalMissed=data.reduce((a,x)=>a+x.missed,0);
   $('performanceHighlights').innerHTML=`
-    <div class="stat"><div class="icon">🏆</div><span>Peringkat tercepat minggu ini</span><strong style="font-size:18px">${(()=>{const top=[...weeklyOrder.entries()].sort((a,b)=>a[1].rank-b[1].rank)[0];return top?esc(state.employees.find(e=>e.id===top[0])?.name||'-'):'-';})()}</strong><small>Berdasarkan persetujuan seluruh rak</small></div>
+    <div class="stat"><div class="icon">🏆</div><span>Peringkat tercepat minggu ini</span><strong style="font-size:18px">${(()=>{const top=[...weeklyOrder.entries()].filter(x=>x[1].isComplete).sort((a,b)=>a[1].rank-b[1].rank)[0];return top?esc(state.employees.find(e=>e.id===top[0])?.name||'-'):'Belum ada';})()}</strong><small>Berdasarkan persetujuan seluruh rak</small></div>
     <div class="stat"><div class="icon">⭐</div><span>Total poin foto disetujui</span><strong>${storePoints}</strong><small>${employeesWithPoints} karyawan memiliki poin</small></div>
     <div class="stat"><div class="icon">📌</div><span>Kewajiban laporan terlewat</span><strong>${totalMissed}</strong><small>Akumulasi pada hari kerja terjadwal</small></div>`;
-  $('monthlyBody').innerHTML=data.map((x,i)=>`<tr><td><b>${(()=>{const rank=weeklyOrder.get(x.id)?.rank;return rank?'#'+rank:'-';})()}</b></td><td><b>${esc(x.name)}</b></td><td title="${esc(x.rackDetails)}">${esc(x.racks)}</td><td>${x.total}</td><td>${x.approved}</td><td>${x.pending}</td><td>${x.correction}</td><td>${x.workDays}</td><td>${x.offDays}</td><td>${x.unplannedDays}</td><td>${x.missed}</td><td>${x.compliance===null?'Belum ada kewajiban':x.compliance+'%'}</td><td>${x.photoPoints} poin</td><td>${esc(monthlyMotivation(x,i,data))}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">Belum ada data karyawan.</td></tr>';
+  $('monthlyBody').innerHTML=data.map((x,i)=>`<tr><td><b>${(()=>{const result=weeklyOrder.get(x.id);return result?.isComplete&&result.rank?'#'+result.rank:'Belum selesai';})()}</b></td><td><b>${esc(x.name)}</b></td><td title="${esc(x.rackDetails)}">${esc(x.racks)}</td><td>${x.total}</td><td>${x.approved}</td><td>${x.pending}</td><td>${x.correction}</td><td>${x.workDays}</td><td>${x.offDays}</td><td>${x.unplannedDays}</td><td>${x.missed}</td><td>${x.compliance===null?'Belum ada kewajiban':x.compliance+'%'}</td><td>${x.photoPoints} poin</td><td>${esc(monthlyMotivation(x,i,data))}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">Belum ada data karyawan.</td></tr>';
   const oldNote=document.querySelector('#admin-monthly .muted.small');
-  if(oldNote)oldNote.textContent='Peringkat tabel mengikuti kecepatan penyelesaian seluruh rak yang disetujui admin pada siklus Senin–Minggu. Angka pencapaian rak tetap merupakan rekap bulanan. Penilaian per rak pada setiap hari kerja: disetujui 100%, perlu diperbaiki 50%, menunggu atau belum mengirim 0%. Persentase dihitung dari seluruh rak tanggung jawab pada hari kerja terjadwal; hari LIBUR tidak memiliki kewajiban laporan.';
+  if(oldNote)oldNote.textContent='Nomor peringkat hanya diberikan kepada karyawan yang seluruh raknya sudah disetujui admin pada siklus Senin–Minggu. Karyawan yang belum tuntas ditampilkan sebagai Belum selesai. Angka pencapaian rak tetap merupakan rekap bulanan. Penilaian per rak pada setiap hari kerja: disetujui 100%, perlu diperbaiki 50%, menunggu atau belum mengirim 0%. Persentase dihitung dari seluruh rak tanggung jawab pada hari kerja terjadwal; hari LIBUR tidak memiliki kewajiban laporan.';
 function exportMonthlyCSV(){
   const month=$('monthlyMonth').value||dateNow().slice(0,7);
   const table=$('monthlyTable');
@@ -947,23 +951,24 @@ async function renderMemberMessage(){
     el.innerHTML=`<strong>📊 Peringkat mingguan belum bisa dimuat, ${esc(me.name)}.</strong><p>Data peringkat tim sedang tidak tersedia. Silakan muat ulang halaman beberapa saat lagi.</p><div class="message-meta">${count} laporan dalam 7 hari terakhir • ${points} poin foto disetujui</div>`;
     return;
   }
-  const myRank=ranking.findIndex(x=>x.id===me.id),leader=ranking[0],seed=Math.max(0,myRank);
-  const myScore=ranking[myRank];
-  const rankText=myRank>=0?`Peringkat minggu ini: #${myRank+1} dari ${ranking.length} karyawan.`:'Peringkat minggu ini belum tersedia untuk akunmu.';
+  const completedRanking=ranking.filter(x=>x.isComplete).sort((a,b)=>(a.elapsedSeconds??Number.MAX_SAFE_INTEGER)-(b.elapsedSeconds??Number.MAX_SAFE_INTEGER));
+  const myRank=completedRanking.findIndex(x=>x.id===me.id),leader=completedRanking[0],seed=Math.max(0,myRank);
+  const myScore=ranking.find(x=>x.id===me.id);
+  const rankText=myScore?.isComplete?`Peringkat minggu ini: #${myRank+1} dari ${completedRanking.length} karyawan yang sudah tuntas.`:'Peringkat diberikan setelah semua rak disetujui admin.';
   const durationText=seconds=>{
     if(seconds===null||seconds===undefined)return 'belum selesai';
     const total=Math.max(0,Math.floor(seconds/60)),days=Math.floor(total/1440),hours=Math.floor((total%1440)/60),mins=total%60;
     return [days?`${days} hari`:'',hours?`${hours} jam`:'',`${mins} menit`].filter(Boolean).join(' ');
   };
   let rankLine;
-  if(myRank===0&&myScore?.isComplete)rankLine=dailyPhrase([
+  if(myScore?.isComplete&&myRank===0)rankLine=dailyPhrase([
     `🏆 Kamu paling cepat menyelesaikan semua ${myScore.totalRacks} rak minggu ini! Semua sudah disetujui admin. Pertahankan kualitasnya!`,
     `Posisi puncak minggu ini milikmu, ${me.name}! Semua ${myScore.totalRacks} rak sudah disetujui admin dalam ${durationText(myScore.elapsedSeconds)}.`,
     `Mantap! Kamu jadi yang pertama menuntaskan seluruh tanggung jawab rak dan mendapat persetujuan admin minggu ini.`
   ],seed);
   else if(myScore?.isComplete)rankLine=dailyPhrase([
     `Semua ${myScore.totalRacks} rakmu sudah disetujui. Waktu penyelesaianmu ${durationText(myScore.elapsedSeconds)}. ${leader?.name||'Karyawan teratas'} menyelesaikan lebih cepat minggu ini.`,
-    `Tuntas! Seluruh rak sudah disetujui admin. Saat ini kamu di peringkat #${myRank+1}; tetap jaga kualitas dan kecepatan.`
+    `Tuntas! Seluruh rak sudah disetujui admin. Saat ini kamu di peringkat #${myRank+1} dari ${completedRanking.length} karyawan yang sudah tuntas; tetap jaga kualitas dan kecepatan.`
   ],seed);
   else if(myScore)rankLine=`Kamu sudah menyelesaikan ${myScore.completedRacks} dari ${myScore.totalRacks} rak minggu ini. Peringkat dihitung setelah semua rak disetujui admin. Selesaikan sisanya dengan teliti, ya.`;
   else rankLine='Belum ada data tanggung jawab rak untuk minggu ini.';
