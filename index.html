@@ -647,7 +647,6 @@ function exportMonthlyCSV(){
   a.href=url;a.download=`Angkasa_Mart_Rekap_Kinerja_Bulanan_${month}.xls`;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-}
 function printMonthly(){
   const title='Rekap Bulanan Angkasa Mart - '+$('monthlyMonth').value,table=$('monthlyTable').outerHTML,summary=$('monthlySummary').textContent,w=window.open('','_blank');
   if(!w)return alert('Izinkan pop-up browser untuk mencetak.');
