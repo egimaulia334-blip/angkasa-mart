@@ -202,16 +202,18 @@ async function loadAppData(){
     throw new Error('Akun Anda sedang dinonaktifkan. Hubungi administrator Angkasa Mart.');
   }
   me={id:user.id,email:user.email,name:profile.full_name,username:profile.username||user.email,role:profile.role};
-  const [pr,rr,ar,rep,cl,ph]=await Promise.all([
+  const [pr,rr,rep,cl,ph]=await Promise.all([
     sb.from('profiles').select('id,full_name,role,username,is_active'),
     sb.from('racks').select('id,rack_name,description,created_at'),
-    sb.from('rack_assignments').select('id,employee_id,rack_id,created_at'),
     sb.from('reports').select('id,employee_id,rack_id,report_date,submitted_at,status,score,admin_note,employee_note,original_report_id').order('submitted_at',{ascending:false}),
     sb.from('checklists').select('id,report_id,item_name,is_completed'),
     sb.from('report_photos').select('id,report_id,storage_path,captured_at,uploaded_at,photo_type,review_status,review_note,reviewed_at,reviewed_by,replacement_of')
   ]);
-  for(const x of [pr,rr,ar,rep,cl,ph]) if(x.error) throw x.error;
-  const profiles=pr.data||[], racks=rr.data||[], assigns=ar.data||[], reports=rep.data||[], checks=cl.data||[], photos=ph.data||[];
+  for(const x of [pr,rr,rep,cl,ph]) if(x.error) throw x.error;
+  const sharedMapResult=await sb.rpc('get_employee_rack_map_data');
+  if(sharedMapResult.error) throw sharedMapResult.error;
+  const sharedMapRows=sharedMapResult.data||[];
+  const profiles=pr.data||[], racks=rr.data||[], reports=rep.data||[], checks=cl.data||[], photos=ph.data||[];
   const scheduleResult=await sb.from('employee_schedules').select('id,employee_id,work_date,day_status,note');
   if(scheduleResult.error){
     if(/employee_schedules|schema cache|does not exist/i.test(scheduleResult.error.message||'')){state.schedules=[];state.scheduleTableReady=false;}
@@ -221,12 +223,17 @@ async function loadAppData(){
   const mapStatusResult=await sb.rpc('get_weekly_rack_map_statuses');
   if(mapStatusResult.error){console.error('Status denah bersama belum dapat dimuat:',mapStatusResult.error);state.mapStatuses=[];}
   else state.mapStatuses=mapStatusResult.data||[];
-  const profileById=Object.fromEntries(profiles.map(x=>[x.id,x]));
-  state.employees=profiles.filter(x=>x.role!=='admin').map(x=>({id:x.id,name:x.full_name,username:x.username||x.id,role:x.role,isActive:x.is_active!==false}));
+  const sharedProfiles=sharedMapRows.map(x=>({id:x.employee_id,full_name:x.full_name,username:x.username,role:'employee',is_active:x.is_active}));
+  const profileById=Object.fromEntries([...profiles,...sharedProfiles].map(x=>[x.id,x]));
+  const employeeById=new Map();
+  for(const x of sharedMapRows){
+    if(!employeeById.has(x.employee_id)) employeeById.set(x.employee_id,{id:x.employee_id,name:x.full_name,username:x.username||x.employee_id,role:'employee',isActive:x.is_active!==false});
+  }
+  state.employees=[...employeeById.values()];
+  const assignmentByRack=new Map(sharedMapRows.filter(x=>x.rack_id).map(x=>[x.rack_id,x]));
   state.racks=racks.map(r=>{
-    const a=assigns.find(a=>a.rack_id===r.id);
-    const owner= a ? profileById[a.employee_id] : null;
-    return {id:r.id,name:r.rack_name,description:r.description,owner:owner?.username||'',ownerId:a?.employee_id||''};
+    const a=assignmentByRack.get(r.id);
+    return {id:r.id,name:r.rack_name,description:r.description,owner:a?.username||'',ownerId:a?.employee_id||''};
   });
   const photoRows=await Promise.all(photos.map(async p=>{
     const {data,error}=await sb.storage.from(PHOTO_BUCKET).createSignedUrl(p.storage_path,3600);
