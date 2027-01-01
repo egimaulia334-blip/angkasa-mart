@@ -331,7 +331,7 @@ function tab(t,b){
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderAdmin();
 }
 function renderAdminRackOverview(){
-  const colors={dian:'#0874c9',silvia:'#00a651',nayla:'#993300',rafli:'#ffc000',rahmad:'#7030a0',leo:'#e60000'};
+  const colors={dian:'#00aeef',silvia:'#00b052',nayla:'#993300',rafli:'#F97316',rahmad:'#7030a0',leo:'#ff0000'};
   const groups=state.employees.map(e=>({employee:e,racks:state.racks.filter(r=>r.ownerId===e.id)}));
   const unassigned=state.racks.filter(r=>!r.ownerId);
   const target=$('adminRackOverviewBody'); if(!target)return;
